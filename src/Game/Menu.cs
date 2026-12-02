@@ -11,7 +11,9 @@ public partial class Menu : CanvasLayer
     LineEdit _code;
     Button _start;
     SubViewport _preview;
+    Camera3D _previewCam;
     Node3D _spun;
+    bool _framed;
 
     public override void _Ready()
     {
@@ -144,9 +146,12 @@ public partial class Menu : CanvasLayer
         _preview.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-42, -38, 0), LightEnergy = 1.8f, ShadowEnabled = true });
         _preview.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-20, 150, 0), LightEnergy = 0.5f });
 
-        var cam = new Camera3D { Position = new Vector3(4.7f, 2.2f, 4.9f), Fov = 38 };
-        _preview.AddChild(cam);
-        cam.LookAt(new Vector3(0, 0.55f, 0), Vector3.Up);
+        // aim with an explicit transform: LookAt needs a settled global transform, and this node
+        // is still being built when the preview is created
+        var eye = new Vector3(5.4f, 2.4f, 5.6f);
+        _previewCam = new Camera3D { Fov = 40, Near = 0.05f };
+        _preview.AddChild(_previewCam);
+        _previewCam.Transform = new Transform3D(Basis.Identity, eye).LookingAt(new Vector3(0, 0.45f, 0), Vector3.Up);
 
         _preview.AddChild(new MeshInstance3D
         {
@@ -290,6 +295,11 @@ public partial class Menu : CanvasLayer
     public override void _Process(double delta)
     {
         if (_spun != null) _spun.Rotation = new Vector3(0, _spun.Rotation.Y + (float)delta * 0.4f, 0);
+        if (!_framed && _previewCam != null && _previewCam.IsInsideTree())
+        {
+            _previewCam.LookAt(new Vector3(0, 0.45f, 0), Vector3.Up);
+            _framed = true;
+        }
     }
 
     public override void _UnhandledInput(InputEvent e)
