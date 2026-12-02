@@ -10,7 +10,6 @@ public partial class Menu : CanvasLayer
     Label _status, _players, _garageCaption;
     LineEdit _code;
     Button _start;
-    SpinBox _bots;
     SubViewport _preview;
     Node3D _spun;
 
@@ -22,6 +21,13 @@ public partial class Menu : CanvasLayer
         root.AddChild(new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), AnchorRight = 1, AnchorBottom = 1 });
 
         _panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = -520, OffsetRight = 520, OffsetTop = -330, OffsetBottom = 330 };
+        _panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.055f, 0.065f, 0.085f, 0.97f),
+            BorderColor = new Color(1, 1, 1, 0.10f),
+            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
+        });
         root.AddChild(_panel);
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 26);
@@ -37,8 +43,9 @@ public partial class Menu : CanvasLayer
         subtitle.AddThemeColorOverride("font_color", new Color(0.68f, 0.72f, 0.78f));
         column.AddChild(subtitle);
 
-        var tabs = new TabContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        column.AddChild(tabs);
+        _tabs = new TabContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        column.AddChild(_tabs);
+        var tabs = _tabs;
         tabs.AddChild(RacePage());
         tabs.AddChild(GaragePage());
         tabs.AddChild(OnlinePage());
@@ -52,6 +59,10 @@ public partial class Menu : CanvasLayer
     }
 
     PanelContainer _panel;
+    TabContainer _tabs;
+
+    /// For screenshot runs: show one of the pages (0 race, 1 garage, 2 online, 3 settings).
+    public void ShowTab(int index) { if (_tabs != null) _tabs.CurrentTab = index; }
 
     // ---- race ----
     Control RacePage()
@@ -62,10 +73,9 @@ public partial class Menu : CanvasLayer
         page.AddChild(Text("Race a grid of AI cars, or take the circuit on your own.", 0.66f));
 
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 22);
+        row.AddThemeConstantOverride("separation", 26);
         row.AddChild(Spin("Laps", 1, 50, 5, v => _lapsValue = (int)v));
-        _bots = Spin("Opponents", 0, 7, 3, v => _botsValue = (int)v);
-        row.AddChild(_bots);
+        row.AddChild(Spin("Opponents", 0, 7, 3, v => _botsValue = (int)v));
         page.AddChild(row);
 
         var buttons = new HBoxContainer();
@@ -252,15 +262,15 @@ public partial class Menu : CanvasLayer
         return l;
     }
 
-    static SpinBox Spin(string label, int min, int max, int value, Action<double> onChanged)
+    static HBoxContainer Spin(string label, int min, int max, int value, Action<double> onChanged)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         row.AddChild(new Label { Text = label });
-        var box = new SpinBox { MinValue = min, MaxValue = max, Value = value, CustomMinimumSize = new Vector2(90, 0) };
+        var box = new SpinBox { MinValue = min, MaxValue = max, Value = value, CustomMinimumSize = new Vector2(96, 34) };
         box.ValueChanged += v => onChanged(v);
         row.AddChild(box);
-        return box;
+        return row;
     }
 
     static Button Btn(string text, Action onPress)

@@ -1,0 +1,18 @@
+name: menu
+on:
+  workflow_dispatch:
+env:
+  GODOT: 4.7.2
+jobs:
+  menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+      - name: Software Vulkan
+        run: for i in 1 2 3; do sudo apt-get update -q && sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 && break; sleep 20; done
+      - name: Menu shots
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --menu-shot=$PWD/shots
+      - uses: actions/upload-artifact@v4
+        with: { name: menu, path: shots/ }

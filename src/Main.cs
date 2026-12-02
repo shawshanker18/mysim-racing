@@ -49,24 +49,30 @@ public partial class Main : Node3D
 
         var net = new NetSession { Name = "Net" };
         AddChild(net);
-        AddChild(new Menu { Net = net, Race = _race });
+        var menu = new Menu { Net = net, Race = _race };
+        AddChild(menu);
         AddChild(new TouchControls());
         var b = _track.Bounds();
         _cam.Position = b.GetCenter() + new Vector3(0, 900, 700);
         _cam.LookAt(b.GetCenter(), Vector3.Up);
 
         var menuArg = args.FirstOrDefault(a => a.StartsWith("--menu-shot="));
-        if (menuArg != null) await MenuShot(menuArg["--menu-shot=".Length..]);
+        if (menuArg != null) await MenuShot(menuArg["--menu-shot=".Length..], menu);
     }
 
     /// Capture the front end for review: the garage preview needs a real frame to prove it draws.
-    async System.Threading.Tasks.Task MenuShot(string dir)
+    async System.Threading.Tasks.Task MenuShot(string dir, Menu menu)
     {
         DirAccess.MakeDirRecursiveAbsolute(dir);
         await ToSignal(GetTree().CreateTimer(2), Timer.SignalName.Timeout);
-        for (int f = 0; f < 10; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        GetViewport().GetTexture().GetImage().SavePng($"{dir}/menu.png");
-        GD.Print("menu shot");
+        foreach (var (tab, name) in new[] { (0, "menu_race"), (1, "menu_garage") })
+        {
+            menu.ShowTab(tab);
+            await ToSignal(GetTree().CreateTimer(0.5), Timer.SignalName.Timeout);
+            for (int f = 0; f < 8; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+            GD.Print($"shot {name}");
+        }
         GetTree().Quit();
     }
 
