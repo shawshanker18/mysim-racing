@@ -228,10 +228,11 @@ public partial class PhysicsTests : Node3D
         var start = new Vector3[cars.GetChildCount()];
         for (int i = 0; i < start.Length; i++) start[i] = ((Car)cars.GetChild(i)).GlobalPosition;
         await Step(240 * 8);
-        int moved = 0;
-        for (int i = 0; i < start.Length; i++)
-            if (((Car)cars.GetChild(i)).GlobalPosition.DistanceTo(start[i]) > 30f) moved++;
-        Check(moved == start.Length, $"every car left the grid ({moved}/{start.Length} moved 30 m)");
+        int botsMoved = 0;
+        for (int i = 1; i < start.Length; i++)
+            if (((Car)cars.GetChild(i)).GlobalPosition.DistanceTo(start[i]) > 30f) botsMoved++;
+        Check(botsMoved == start.Length - 1, $"every bot left the grid ({botsMoved}/{start.Length - 1} drove 30 m)");
+        Check(((Car)cars.GetChild(0)).GlobalPosition.DistanceTo(start[0]) < 10f, "the player's car waits for input");
         Check(!string.IsNullOrEmpty(race.Standings), "live standings filled");
         Check(race.Local != null && race.Local == ((Car)cars.GetChild(0)), "local car is the player's entry");
     }
