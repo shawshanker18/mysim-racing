@@ -9,7 +9,7 @@ public static class CarBody
     const int Ring = 56, Stations = 96;
     const float Nose = -2.38f, Tail = 2.28f;
     static readonly float[] ArchZ = { -1.35f, 1.35f };
-    const float ArchR = 0.405f;
+    const float ArchR = 0.368f;
 
     static float S(float a, float b, float x) => Mathf.SmoothStep(a, b, x);
     static float Bump(float x, float c, float w) => Mathf.Exp(-(x - c) * (x - c) / (w * w));
@@ -40,10 +40,10 @@ public static class CarBody
         foreach (float az in ArchZ)
         {
             float dz = z - az;
-            if (Mathf.Abs(dz) < ArchR && side > 0.62f && s < 0.35f)
+            if (Mathf.Abs(dz) < ArchR && side > 0.58f && s < 0.35f)
             {
                 float arch = Mathf.Sqrt(ArchR * ArchR - dz * dz) - 0.02f;
-                float k = S(0.62f, 0.78f, side);
+                float k = S(0.58f, 0.92f, side);
                 y = Mathf.Max(y, Mathf.Lerp(y, arch, k));
             }
         }
@@ -170,32 +170,33 @@ public static class CarBody
         Box(root, new Vector3(1.5f, 0.12f, 0.1f), new Vector3(0, -0.14f, -2.36f), carbon);                    // intake
         Box(root, new Vector3(1.6f, 0.05f, 0.55f), new Vector3(0, -0.22f, 2.05f), carbon, new Vector3(-9, 0, 0)); // diffuser
         for (int f = -2; f <= 2; f++) Box(root, new Vector3(0.02f, 0.14f, 0.5f), new Vector3(f * 0.3f, -0.19f, 2.05f), carbon);
-        Box(root, new Vector3(1.86f, 0.035f, 0.34f), new Vector3(0, 0.74f, 2.08f), carbon, new Vector3(-8, 0, 0)); // wing
+        Box(root, new Vector3(1.80f, 0.03f, 0.30f), new Vector3(0, 0.655f, 2.05f), carbon, new Vector3(-7, 0, 0));   // main plane
+        Box(root, new Vector3(1.62f, 0.022f, 0.14f), new Vector3(0, 0.705f, 2.20f), carbon, new Vector3(-26, 0, 0)); // flap
         foreach (int s in new[] { -1, 1 })
         {
-            Box(root, new Vector3(0.025f, 0.3f, 0.42f), new Vector3(s * 0.94f, 0.68f, 2.08f), carbon);         // endplates
-            Box(root, new Vector3(0.04f, 0.34f, 0.12f), new Vector3(s * 0.42f, 0.52f, 2.02f), carbon, new Vector3(12, 0, 0)); // pylons
+            Box(root, new Vector3(0.02f, 0.20f, 0.40f), new Vector3(s * 0.90f, 0.665f, 2.10f), carbon);          // endplate
+            Box(root, new Vector3(0.035f, 0.22f, 0.10f), new Vector3(s * 0.40f, 0.55f, 2.02f), carbon, new Vector3(10, 0, 0)); // pylon
             Box(root, new Vector3(0.14f, 0.08f, 0.1f), new Vector3(s * 0.83f, 0.44f, -0.62f), carbon);         // mirror
             Box(root, new Vector3(0.12f, 0.02f, 0.02f), new Vector3(s * 0.75f, 0.42f, -0.6f), carbon);
             Box(root, new Vector3(0.36f, 0.06f, 0.06f), new Vector3(s * 0.55f, 0.02f, -2.33f), Materials.Glow(new Color(0.95f, 0.97f, 1f), 2f), new Vector3(0, s * 12, 0)); // headlights
             Box(root, new Vector3(0.42f, 0.05f, 0.04f), new Vector3(s * 0.55f, 0.2f, 2.26f), Materials.Glow(new Color(0.9f, 0.05f, 0.02f), 1.2f)); // tail lights
-            Box(root, new Vector3(0.02f, 0.06f, 0.16f), new Vector3(s * 0.60f, 0.78f, 2.06f), carbon);           // wing gurney
+            Box(root, new Vector3(0.02f, 0.05f, 0.14f), new Vector3(s * 0.60f, 0.72f, 2.16f), carbon);           // wing gurney
         }
         // body detail: skirts, intakes, vents, ducts and the small hardware that makes a car read as a car
         foreach (int sd in new[] { -1, 1 })
         {
-            Box(root, new Vector3(0.05f, 0.09f, 1.32f), new Vector3(sd * 0.86f, -0.25f, 0.12f), carbon);                        // side skirt
+            Box(root, new Vector3(0.05f, 0.10f, 1.30f), new Vector3(sd * 0.855f, -0.28f, 0.12f), carbon);                      // side skirt
             Box(root, new Vector3(0.04f, 0.19f, 0.34f), new Vector3(sd * 0.90f, 0.05f, 0.66f), carbon, new Vector3(0, 0, sd * 10)); // door intake
             Box(root, new Vector3(0.03f, 0.03f, 0.26f), new Vector3(sd * 0.79f, 0.11f, 0.66f), carbon);                         // intake blade
             Box(root, new Vector3(0.24f, 0.012f, 0.44f), new Vector3(sd * 0.40f, 0.315f, -1.34f), carbon);                      // hood vent
             Box(root, new Vector3(0.03f, 0.11f, 0.22f), new Vector3(sd * 0.87f, -0.17f, -2.02f), carbon, new Vector3(0, 0, sd * 18)); // canard
             Box(root, new Vector3(0.06f, 0.10f, 0.14f), new Vector3(sd * 0.70f, -0.15f, -1.26f), carbon);                       // brake duct
-            Box(root, new Vector3(0.02f, 0.05f, 0.30f), new Vector3(sd * 0.55f, 0.30f, 1.55f), carbon);                         // rear deck vent
+            Box(root, new Vector3(0.02f, 0.02f, 0.26f), new Vector3(sd * 0.55f, 0.285f, 1.55f), carbon);                       // rear deck vent
         }
-        Box(root, new Vector3(1.10f, 0.022f, 0.02f), new Vector3(0, 0.31f, 2.275f), Materials.Glow(new Color(0.9f, 0.06f, 0.03f), 1.1f)); // light bar
+        Box(root, new Vector3(1.05f, 0.018f, 0.015f), new Vector3(0, 0.30f, 2.265f), Materials.Glow(new Color(0.9f, 0.06f, 0.03f), 1.1f)); // light bar
         Box(root, new Vector3(0.05f, 0.05f, 0.08f), new Vector3(0.62f, 0.14f, 2.24f), carbon);                                   // tow hook
-        Box(root, new Vector3(0.02f, 0.016f, 0.40f), new Vector3(-0.42f, 0.705f, -0.60f), carbon, new Vector3(0, 20, 0));         // wiper
-        Box(root, new Vector3(0.05f, 0.06f, 0.22f), new Vector3(0, 0.735f, 1.02f), carbon);                                      // shark fin
+        Box(root, new Vector3(0.02f, 0.014f, 0.36f), new Vector3(-0.40f, 0.66f, -0.62f), carbon, new Vector3(0, 20, 0));        // wiper
+        Box(root, new Vector3(0.05f, 0.05f, 0.20f), new Vector3(0, 0.695f, 1.05f), carbon);                                     // shark fin
         for (int e = -1; e <= 1; e += 2)                                                                                         // twin exhausts
             root.AddChild(new MeshInstance3D
             {
@@ -209,11 +210,11 @@ public static class CarBody
 
     /// Tyre (rounded sidewalls) + rim (dish and five spokes) + brake disc, axis along X.
     public static Node3D Wheel(float radius, float width, out Node3D spinPart, Node3D steerPart) =>
-        Wheel(radius, width, out spinPart, steerPart, new Color(0.12f, 0.12f, 0.13f));
+        Wheel(radius, width, out spinPart, steerPart, new Color(0.66f, 0.68f, 0.71f));
 
     public static Node3D Wheel(float radius, float width, out Node3D spinPart, Node3D steerPart, Color rim)
     {
-        var tyreMat = new StandardMaterial3D { AlbedoColor = new Color(0.035f, 0.035f, 0.035f), Roughness = 0.85f };
+        var tyreMat = new StandardMaterial3D { AlbedoColor = new Color(0.018f, 0.018f, 0.02f), Roughness = 0.95f };
         var rimMat = new StandardMaterial3D { AlbedoColor = rim, Metallic = 0.9f, Roughness = 0.25f };
         var discMat = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.33f, 0.32f), Metallic = 0.8f, Roughness = 0.5f };
         var spin = new Node3D { Name = "Spin" };
@@ -230,7 +231,7 @@ public static class CarBody
         spin.AddChild(Mesh($"dish{width:F2}", st => Lathe(st, dish, 36), rimMat));
         for (int k = 0; k < 5; k++)
         {
-            var spoke = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, rIn * 0.95f, 0.07f) }, MaterialOverride = rimMat };
+            var spoke = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, rIn * 1.02f, 0.085f) }, MaterialOverride = rimMat };
             spoke.Position = new Vector3(hw * 0.4f, 0, 0) + new Vector3(0, Mathf.Cos(k * Mathf.Tau / 5), Mathf.Sin(k * Mathf.Tau / 5)) * rIn * 0.48f;
             spoke.Rotation = new Vector3(k * Mathf.Tau / 5, 0, 0);
             spin.AddChild(spoke);
