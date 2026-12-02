@@ -77,7 +77,9 @@ public partial class TrackDressing : Node3D
         Instances(new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.32f, Height = 22f, RadialSegments = 8 }, Materials.Flat(new Color(0.75f, 0.76f, 0.78f), 0.35f, 0.8f), _poles, null, 2500);
         Instances(new BoxMesh { Size = new Vector3(3.2f, 1.4f, 0.5f) }, Materials.Glow(new Color(1f, 0.97f, 0.9f), 0.6f), _heads, null, 2500);
         Instances(new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.75f, RadialSegments = 14 }, VertexColored(0.9f), null, _tyres, 400);
-        Instances(new BoxMesh { Size = new Vector3(0.42f, 0.72f, 0.32f) }, VertexColored(0.8f), null, _crowd, 700);
+        var crowd = new ShaderMaterial { Shader = GD.Load<Shader>("res://src/Track/crowd.gdshader") };
+        crowd.SetShaderParameter("atlas", CrowdAtlas());
+        Instances(new QuadMesh { Size = new Vector2(0.55f, 0.95f) }, crowd, null, _crowd, 700);
         var city = new ShaderMaterial { Shader = GD.Load<Shader>("res://src/Track/building.gdshader") };
         Instances(new BoxMesh { Size = Vector3.One }, city, null, _city, 0);
         Instances(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.26f, Height = 9f, RadialSegments = 8 }, Materials.Flat(new Color(0.45f, 0.36f, 0.26f), 0.9f), _trunks, null, 1500);
@@ -99,6 +101,31 @@ public partial class TrackDressing : Node3D
         var mi = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat };
         if (range > 0) { mi.VisibilityRangeEnd = range; mi.VisibilityRangeEndMargin = range * 0.1f; }
         AddChild(mi);
+    }
+
+    /// Four spectator figures, 64x128 each: channels R shirt, G skin, B hair/trousers, A shape.
+    static ImageTexture CrowdAtlas()
+    {
+        const int W = 64, H = 128;
+        var img = Image.CreateEmpty(W * 4, H, true, Image.Format.Rgba8);
+        img.Fill(new Color(0, 0, 0, 0));
+        for (int f = 0; f < 4; f++)
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = (x + 0.5f) / W - 0.5f, v = 1 - (y + 0.5f) / H; // v: 0 bottom .. 1 top
+                    bool armsUp = f == 1 || (f == 3 && u > 0);
+                    var c = new Color(0, 0, 0, 0);
+                    float headY = 0.84f, headR = 0.1f;
+                    if ((new Vector2(u, (v - headY) * 0.75f)).Length() < headR) c = v > headY + 0.05f && f != 2 ? new Color(0, 0, 1, 1) : new Color(0, 1, 0, 1);
+                    else if (v > 0.38f && v < 0.74f && Mathf.Abs(u) < 0.2f + 0.08f * (v - 0.38f)) c = new Color(1, 0, 0, 1);         // torso
+                    else if (v <= 0.38f && Mathf.Abs(u) < 0.17f && Mathf.Abs(u) > 0.02f) c = new Color(0, 0, 1, 1);                     // legs
+                    else if (!armsUp && v > 0.4f && v < 0.72f && Mathf.Abs(u) > 0.2f && Mathf.Abs(u) < 0.3f) c = new Color(1, 0, 0, 1); // arms down
+                    else if (armsUp && v > 0.7f && v < 0.98f && Mathf.Abs(u) > 0.2f && Mathf.Abs(u) < 0.29f) c = new Color(0, 1, 0, 1); // arms up
+                    img.SetPixel(f * W + x, y, c);
+                }
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
     }
 
     Mesh PalmCrown()
@@ -275,7 +302,12 @@ public partial class TrackDressing : Node3D
                 Box(seats, L(0, h + 0.2f, r * stepD + stepD * 0.75f), new Vector3(len, 0.4f, 0.12f));
                 for (float x = -len / 2 + 0.4f; x < len / 2 - 0.3f; x += 0.55f)
                     if (_rng.Randf() < 0.78f * Settings.Density)
-                        _crowd.Add((L(x, h + 0.36f, r * stepD + stepD * 0.45f).RotatedLocal(Vector3.Up, _rng.RandfRange(-0.25f, 0.25f)), shirts[_rng.RandiRange(0, shirts.Length - 1)]));
+                    {
+                        var shirt = shirts[_rng.RandiRange(0, shirts.Length - 1)];
+                        shirt.A = _rng.Randf();
+                        // quad faces +Z; turn it to face the track (-Z of the stand frame)
+                        _crowd.Add((L(x, h + 0.5f, r * stepD + stepD * 0.45f).RotatedLocal(Vector3.Up, Mathf.Pi + _rng.RandfRange(-0.2f, 0.2f)), shirt));
+                    }
             }
             Box(structure, L(0, (top + 3) / 2, rows * stepD + 0.2f), new Vector3(len, top + 3, 0.4f));
             foreach (int s in new[] { 1, -1 }) Box(structure, L(s * len / 2, (top + 3) / 2, depth / 2 - 1), new Vector3(0.4f, top + 3, depth - 2));

@@ -258,7 +258,7 @@ public partial class Menu : CanvasLayer
         row.AddThemeConstantOverride("separation", 8);
         row.AddChild(new Label { Text = label });
         var box = new SpinBox { MinValue = min, MaxValue = max, Value = value, CustomMinimumSize = new Vector2(90, 0) };
-        box.ValueChanged += onChanged;
+        box.ValueChanged += v => onChanged(v);
         row.AddChild(box);
         return box;
     }
