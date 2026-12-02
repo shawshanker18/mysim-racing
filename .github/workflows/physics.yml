@@ -1,0 +1,31 @@
+name: physics
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/Vehicle/**'
+      - 'src/Game/**'
+      - 'src/Track/**'
+      - 'src/Tests/**'
+      - 'src/Main.cs'
+      - 'project.godot'
+      - '.github/workflows/physics.yml'
+concurrency:
+  group: physics-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT: 4.7.2
+jobs:
+  physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+      - name: Physics tests
+        run: |
+          set -o pipefail
+          $G --headless --path . --fixed-fps 240 -- --test 2>&1 | tee physics.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: physics-log, path: physics.log }
