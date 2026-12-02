@@ -25,6 +25,7 @@ public partial class PhysicsTests : Node3D
         await Run("0-100 km/h and top speed", Accel);
         await Run("100-0 km/h braking", Braking);
         await Run("max lateral grip", Lateral);
+        await Run("steady cornering balance", Cornering);
         await Run("reverse", Reverse);
         await Run("power out of a bend at 100 km/h", PowerExit);
         await Run("AI lap of Yas Marina", AiLap);
@@ -138,6 +139,32 @@ public partial class PhysicsTests : Node3D
         Check(maxG > 1.2f && maxG < 2.2f, $"max lateral acceleration at ~108 km/h {maxG:F2} g (1.2-2.2)");
     }
 
+    /// Steady-state cornering at a fixed speed: how much lateral g each steering angle actually
+    /// delivers. This is the car's real understeer gradient, and the number the AI has to plan around.
+    async Task Cornering()
+    {
+        foreach (float s in new[] { 0.06f, 0.12f, 0.18f, 0.24f })
+        {
+            _car.Place(new Transform3D(Basis.Identity, new Vector3(0, _car.S.WheelRadius + 0.02f, 0)));
+            await Step(240);
+            int start = _steps;
+            float g = 0, yaw = 0;
+            int n = 0;
+            await Step(240 * 8, () =>
+            {
+                float err = 100 / 3.6f - _car.ForwardSpeed;
+                _car.In = new CarInput { Throttle = Mathf.Clamp(err * 0.5f, 0, 0.35f), Brake = Mathf.Clamp(-err * 0.2f, 0, 1), Steer = s };
+                if (_steps - start > 240 * 6)
+                {
+                    g += Mathf.Abs(_car.LinearVelocity.Length() * _car.AngularVelocity.Y) / 9.81f;
+                    yaw += Mathf.RadToDeg(_car.AngularVelocity.Y);
+                    n++;
+                }
+            });
+            _report.Add($"  steer {s:F2} ({Mathf.RadToDeg(s * _car.S.MaxSteer):F1} deg at the wheel): {g / Mathf.Max(1, n):F2} g, yaw {yaw / Mathf.Max(1, n):F1} deg/s, v {Speed * 3.6f:F0} km/h");
+        }
+    }
+
     async Task AiLap()
     {
         var track = new TrackBuilder { Dress = false };
@@ -161,11 +188,11 @@ public partial class PhysicsTests : Node3D
                     _report.Add($"  first off-track at idx {hint}/{track.Centre.Length}: v {Speed * 3.6f:F0} km/h, plan {ai.Profile[hint] * 3.6f:F0}, curv {track.Curv[hint]:F4}, steer {_car.In.Steer:F2}, off {off:F1}");
                 worstOff = Mathf.Max(worstOff, Mathf.Abs(off));
                 vmax = Mathf.Max(vmax, _car.ForwardSpeed);
-                if (_steps % 480 == 0) _report.Add($"  t {_steps / 240} s idx {hint} v {Speed * 3.6f:F0} plan {ai.Profile[hint] * 3.6f:F0} off {off:F1} steer {_car.In.Steer:F2} thr {_car.In.Throttle:F2} brk {_car.In.Brake:F2}");
-                // a slide is where the AI lap goes wrong, so record the first moments of one in full
                 var lv = _car.LinearVelocity;
                 float beta = Mathf.RadToDeg(Mathf.Atan2(lv.Dot(_car.GlobalBasis.X), Mathf.Max(0.5f, Speed)));
                 float yawRate = Mathf.RadToDeg(_car.AngularVelocity.Y);
+                if (_steps % 480 == 0) _report.Add($"  t {_steps / 240} s idx {hint} v {Speed * 3.6f:F0} plan {ai.Profile[hint] * 3.6f:F0} off {off:F1} wheel {Mathf.RadToDeg(_car.Wheels[0].Steer):F1} beta {beta:F1} yaw {yawRate:F0} thr {_car.In.Throttle:F2} brk {_car.In.Brake:F2}");
+                // a slide is where the AI lap goes wrong, so record the first moments of one in full
                 if ((Mathf.Abs(beta) > 6f || Mathf.Abs(yawRate) > 45f) && _steps - _lastSlide > 24)
                 {
                     _lastSlide = _steps;
