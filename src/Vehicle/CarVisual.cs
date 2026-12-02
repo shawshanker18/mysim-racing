@@ -23,8 +23,8 @@ public partial class CarVisual : Node3D
 
     public static readonly Color[] Rims =
     {
-        new(0.12f, 0.12f, 0.13f), new(0.72f, 0.74f, 0.78f), new(0.78f, 0.6f, 0.22f),
-        new(0.88f, 0.88f, 0.9f), new(0.2f, 0.55f, 0.75f),
+        new(0.72f, 0.74f, 0.78f), new(0.16f, 0.16f, 0.18f), new(0.78f, 0.6f, 0.22f),
+        new(0.9f, 0.9f, 0.92f), new(0.2f, 0.55f, 0.75f),
     };
 
     public static CarVisual For(Car car, int paint = 0, int stripe = 0, int rim = 0)

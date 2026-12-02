@@ -156,7 +156,7 @@ public static class CarBody
     {
         var root = new Node3D { Name = "Body" };
         var carbon = new StandardMaterial3D { AlbedoColor = new Color(0.03f, 0.03f, 0.035f), Roughness = 0.35f, Metallic = 0.3f };
-        var glass = new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.025f, 0.03f), Roughness = 0.03f, Metallic = 0.4f, Clearcoat = 1f };
+        var glass = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.06f, 0.07f), Roughness = 0.02f, Metallic = 0.55f, Clearcoat = 1f };
 
         root.AddChild(Mesh("shell", st => Loft(st, Point, Ring, Stations, 0, Mathf.Tau, 0, 1), Livery(paint, stripe)));
         root.AddChild(Mesh("caps", st => { Cap(st, 0, true); Cap(st, 1, false); }, carbon)); // nose intake and rear panel
@@ -164,6 +164,8 @@ public static class CarBody
         Func<float, bool> roofBand = u => Mathf.Sin(u) > 0.93f;
         root.AddChild(Mesh("cabin", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => !roofBand(u)), glass));
         root.AddChild(Mesh("roof", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0.06f, 0.92f, roofBand), Livery(paint, stripe)));
+        var trim = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.64f, 0.68f), Metallic = 0.9f, Roughness = 0.25f };
+        root.AddChild(Mesh("trim", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => Mathf.Abs(Mathf.Sin(u) - 0.93f) < 0.035f), trim));
 
         // aero
         Box(root, new Vector3(1.9f, 0.025f, 0.32f), new Vector3(0, -0.245f, -2.3f), carbon);                 // splitter
@@ -185,14 +187,13 @@ public static class CarBody
         // body detail: skirts, intakes, vents, ducts and the small hardware that makes a car read as a car
         foreach (int sd in new[] { -1, 1 })
         {
-            Box(root, new Vector3(0.05f, 0.10f, 1.30f), new Vector3(sd * 0.855f, -0.28f, 0.12f), carbon);                      // side skirt
-            Box(root, new Vector3(0.04f, 0.19f, 0.34f), new Vector3(sd * 0.90f, 0.05f, 0.66f), carbon, new Vector3(0, 0, sd * 10)); // door intake
-            Box(root, new Vector3(0.03f, 0.03f, 0.26f), new Vector3(sd * 0.79f, 0.11f, 0.66f), carbon);                         // intake blade
+            Box(root, new Vector3(0.045f, 0.07f, 1.24f), new Vector3(sd * 0.90f, -0.20f, 0.10f), carbon);                        // sill blade
+            Box(root, new Vector3(0.03f, 0.15f, 0.32f), new Vector3(sd * 0.925f, 0.02f, 0.62f), carbon, new Vector3(0, 0, sd * 8)); // door intake
+            Box(root, new Vector3(0.02f, 0.02f, 0.24f), new Vector3(sd * 0.905f, 0.09f, 0.62f), carbon);                        // intake blade
             Box(root, new Vector3(0.24f, 0.012f, 0.44f), new Vector3(sd * 0.40f, 0.315f, -1.34f), carbon);                      // hood vent
-            Box(root, new Vector3(0.03f, 0.11f, 0.22f), new Vector3(sd * 0.87f, -0.17f, -2.02f), carbon, new Vector3(0, 0, sd * 18)); // canard
-            Box(root, new Vector3(0.06f, 0.10f, 0.14f), new Vector3(sd * 0.70f, -0.15f, -1.26f), carbon);                       // brake duct
-            Box(root, new Vector3(0.02f, 0.02f, 0.26f), new Vector3(sd * 0.55f, 0.285f, 1.55f), carbon);                       // rear deck vent
-        }
+            Box(root, new Vector3(0.025f, 0.09f, 0.20f), new Vector3(sd * 0.80f, -0.13f, -2.00f), carbon, new Vector3(0, 0, sd * 16)); // canard
+            Box(root, new Vector3(0.05f, 0.08f, 0.12f), new Vector3(sd * 0.74f, -0.16f, -1.26f), carbon);                       // brake duct
+                    }
         Box(root, new Vector3(1.05f, 0.018f, 0.015f), new Vector3(0, 0.30f, 2.265f), Materials.Glow(new Color(0.9f, 0.06f, 0.03f), 1.1f)); // light bar
         Box(root, new Vector3(0.05f, 0.05f, 0.08f), new Vector3(0.62f, 0.14f, 2.24f), carbon);                                   // tow hook
         Box(root, new Vector3(0.02f, 0.014f, 0.36f), new Vector3(-0.40f, 0.66f, -0.62f), carbon, new Vector3(0, 20, 0));        // wiper
