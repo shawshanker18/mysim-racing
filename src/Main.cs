@@ -54,6 +54,20 @@ public partial class Main : Node3D
         var b = _track.Bounds();
         _cam.Position = b.GetCenter() + new Vector3(0, 900, 700);
         _cam.LookAt(b.GetCenter(), Vector3.Up);
+
+        var menuArg = args.FirstOrDefault(a => a.StartsWith("--menu-shot="));
+        if (menuArg != null) await MenuShot(menuArg["--menu-shot=".Length..]);
+    }
+
+    /// Capture the front end for review: the garage preview needs a real frame to prove it draws.
+    async System.Threading.Tasks.Task MenuShot(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        await ToSignal(GetTree().CreateTimer(2), Timer.SignalName.Timeout);
+        for (int f = 0; f < 10; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/menu.png");
+        GD.Print("menu shot");
+        GetTree().Quit();
     }
 
     public override void _PhysicsProcess(double delta)
