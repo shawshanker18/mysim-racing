@@ -12,6 +12,7 @@ public partial class AiDriver : Node
     public float Grip = PlanGrip;
     public float BrakeDecel = PlanDecel;
     public float SteerGrip = 1.25f;       // lateral g the steering may ask for
+    public float SteerGain = 1.35f;       // wheel angle per Ackermann angle: this car understeers
     public float YawDamping = 0.12f;      // steer input per rad/s of yaw rate error
     public float Offset;                  // lateral offset from the centreline (m, + = left)
     public float[] Profile;
@@ -57,7 +58,9 @@ public partial class AiDriver : Node
         // never ask the front tyres for more lateral grip than they have; a wider line is cheaper
         // than a spin when the entry was too fast
         float cap = Mathf.Atan(Car.S.Wheelbase * SteerGrip * 9.81f / Mathf.Max(speed * speed, 1f));
-        steerAngle = Mathf.Clamp(steerAngle, -cap, cap);
+        // the cap is a geometric demand (Ackermann); the car needs more angle than that to hold
+        // the same line, which is its understeer gradient
+        steerAngle = Mathf.Clamp(steerAngle, -cap, cap) * SteerGain;
         float steer = Mathf.Clamp(steerAngle / Car.S.MaxSteer, -1f, 1f);
 
         // damp the yaw the car is actually doing against the yaw the corner asks for

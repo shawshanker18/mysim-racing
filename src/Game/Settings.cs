@@ -7,16 +7,26 @@ public static class Settings
     const string File = "user://settings.cfg";
     public static Quality Current { get; private set; } = OS.HasFeature("mobile") ? Quality.Low : Quality.High;
 
+    // garage choices, applied to the player's car
+    public static int Paint, Stripe, Rim;
+
     public static void Load()
     {
         var cfg = new ConfigFile();
-        if (cfg.Load(File) == Error.Ok) Current = (Quality)(int)cfg.GetValue("graphics", "quality", (int)Current);
+        if (cfg.Load(File) != Error.Ok) return;
+        Current = (Quality)(int)cfg.GetValue("graphics", "quality", (int)Current);
+        Paint = (int)cfg.GetValue("car", "paint", 0);
+        Stripe = (int)cfg.GetValue("car", "stripe", 0);
+        Rim = (int)cfg.GetValue("car", "rim", 0);
     }
 
     public static void Save()
     {
         var cfg = new ConfigFile();
         cfg.SetValue("graphics", "quality", (int)Current);
+        cfg.SetValue("car", "paint", Paint);
+        cfg.SetValue("car", "stripe", Stripe);
+        cfg.SetValue("car", "rim", Rim);
         cfg.Save(File);
     }
 

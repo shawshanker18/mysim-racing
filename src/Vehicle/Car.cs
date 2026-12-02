@@ -108,7 +108,18 @@ public partial class Car : RigidBody3D
             w.BrakeTorque = brake * S.BrakeTorque * (w.Front ? S.BrakeBias : 1 - S.BrakeBias) / 2;
             if (!w.Front && In.Handbrake) w.BrakeTorque += S.HandbrakeTorque / 2;
             if (S.Abs && brake > 0 && w.Kappa < -1.2f * S.Tyre.KappaPeak) w.BrakeTorque *= 0.3f;
-            float target = w.Front ? -In.Steer * S.MaxSteer : 0f; // + angle = left
+            // Ackermann: the wheel on the inside of the turn follows the tighter radius
+            float target = 0f;
+            float demand = -In.Steer * S.MaxSteer; // + angle = left
+            if (w.Front && Mathf.Abs(demand) > 1e-4f)
+            {
+                float radius = S.Wheelbase / Mathf.Tan(Mathf.Abs(demand));
+                float half = S.TrackFront * 0.5f;
+                float inner = Mathf.Atan(S.Wheelbase / Mathf.Max(0.5f, radius - half));
+                float outer = Mathf.Atan(S.Wheelbase / Mathf.Max(0.5f, radius + half));
+                bool insideIsLeft = demand > 0f;
+                target = Mathf.Sign(demand) * (w.Left == insideIsLeft ? inner : outer);
+            }
             w.Steer = Mathf.MoveToward(w.Steer, target, S.SteerRate * dt); // a rack cannot teleport
         }
     }
@@ -178,7 +189,11 @@ public partial class Car : RigidBody3D
             float vx = vel.Dot(lng), vy = vel.Dot(lat);
             float r = S.WheelRadius;
 
-            w.Alpha = Mathf.Atan2(-vy, Mathf.Max(Mathf.Abs(vx), 2f));
+            // a tyre builds lateral force over a relaxation length, it does not step to its
+            // steady value; without this the car snaps at the limit
+            float alphaSteady = Mathf.Atan2(-vy, Mathf.Max(Mathf.Abs(vx), 2f));
+            float relaxRate = Mathf.Max(Mathf.Abs(vx), 1f) / Mathf.Max(S.Tyre.Relaxation, 0.05f);
+            w.Alpha += (alphaSteady - w.Alpha) * (1f - Mathf.Exp(-relaxRate * dt));
             float vk = Mathf.Max(Mathf.Abs(vx), 3f);
             // implicit (linearised backward Euler) wheel spin: stable at any speed
             float k0 = (w.Omega * r - vx) / vk;
@@ -228,7 +243,7 @@ public partial class Car : RigidBody3D
     {
         GlobalTransform = at;
         LinearVelocity = AngularVelocity = Vector3.Zero;
-        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; }
+        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; }
         Gear = 1;
     }
 }

@@ -5,6 +5,7 @@ using Godot;
 public sealed class TyreModel
 {
     public float Mu = 1.6f;          // peak friction at nominal load
+    public float Relaxation = 0.35f; // metres of travel for lateral force to build
     public float Fz0 = 3200f;        // nominal load, N
     public float LoadSens = 0.12f;   // grip lost per unit of extra relative load
     public float Bx = 12f, Cx = 1.65f, Ex = 0.3f;

@@ -31,9 +31,9 @@ public partial class PlayerController : Node
         float target = Input.GetAxis("steer_left", "steer_right");
         bool analog = Input.GetJoyAxis(0, JoyAxis.LeftX) != 0;
         float speed = Mathf.Abs(Car.ForwardSpeed);
-        float limit = 1f / (1f + speed / 35f); // less lock at speed for digital input
-        if (analog) _steer = target;
-        else _steer = Mathf.MoveToward(_steer, target * limit, dt * (target == 0 ? 4f : 2.5f));
+        float limit = 1f / (1f + speed / 40f); // less lock at speed, whatever the input device
+        float rate = analog ? 8f : (target == 0 ? 4f : 2.5f);
+        _steer = Mathf.MoveToward(_steer, target * limit, dt * rate);
         Car.In = new CarInput
         {
             Throttle = Input.GetActionStrength("throttle"),

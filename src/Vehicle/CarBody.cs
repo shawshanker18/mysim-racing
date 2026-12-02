@@ -6,7 +6,7 @@ using System;
 /// Car frame: -Z forward, +X right, +Y up, origin at hub height (ground at y = -0.34).
 public static class CarBody
 {
-    const int Ring = 48, Stations = 72;
+    const int Ring = 56, Stations = 96;
     const float Nose = -2.38f, Tail = 2.28f;
     static readonly float[] ArchZ = { -1.35f, 1.35f };
     const float ArchR = 0.405f;
@@ -28,11 +28,12 @@ public static class CarBody
         float z = Mathf.Lerp(Nose, Tail, t);
         float hw = HalfWidth(t);
         float c = Mathf.Cos(theta), s = Mathf.Sin(theta);
-        const float n = 4.2f; // squareness of the section
+        // section squareness: rounder over the nose and tail, crisper along the doors
+        float n = 2.9f + 1.5f * S(0.02f, 0.26f, t) - 0.7f * S(0.9f, 1f, t);
         float x = hw * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2f / n);
         float bot = Bottom(t);
         float side = Mathf.Abs(x) / hw;
-        float top = Hood(t) + Fender(t) * S(0.45f, 0.92f, side);
+        float top = Hood(t) + Fender(t) * S(0.45f, 0.92f, side) + 0.008f * Bump(side, 0.9f, 0.05f);
         float mid = bot + 0.42f * (top - bot);
         float y = s >= 0 ? mid + (top - mid) * Mathf.Pow(s, 2f / n) : mid - (mid - bot) * Mathf.Pow(-s, 2f / n);
         // wheel-arch openings: lift the lower flanks onto the arch circle
@@ -87,9 +88,9 @@ public static class CarBody
     static Vector3 Cabin(float t, float theta)
     {
         // t: 0 at the windscreen base, 1 at the tail of the fastback
-        float z = Mathf.Lerp(-0.72f, 1.62f, t);
+        float z = Mathf.Lerp(-0.62f, 1.62f, t);
         float baseY = Hood(Mathf.InverseLerp(Nose, Tail, z)) - 0.02f;
-        float roof = 0.74f;
+        float roof = 0.70f;
         float h = t < 0.3f ? Mathf.Lerp(baseY, roof, S(0f, 0.3f, t)) : Mathf.Lerp(roof, baseY + 0.02f, S(0.45f, 1f, t));
         float hw = 0.7f - 0.08f * S(0.5f, 1f, t);
         float c = Mathf.Cos(theta), s = Mathf.Max(0, Mathf.Sin(theta));
@@ -100,7 +101,7 @@ public static class CarBody
         return new Vector3(x, y, z);
     }
 
-    static Material Livery(Color paint)
+    static Material Livery(Color paint, Color stripePaint)
     {
         const int W = 256;
         var img = Image.CreateEmpty(W, 4, true, Image.Format.Rgb8);
@@ -108,7 +109,7 @@ public static class CarBody
         {
             float u = x / (float)W; // 0.25 = top centre of the loft
             bool stripe = Mathf.Abs(u - 0.25f) is > 0.012f and < 0.03f;
-            var c = stripe ? new Color(0.95f, 0.95f, 0.95f) : paint;
+            var c = stripe ? stripePaint : paint;
             for (int y = 0; y < 4; y++) img.SetPixel(x, y, c);
         }
         img.GenerateMipmaps();
@@ -120,37 +121,49 @@ public static class CarBody
         };
     }
 
-    static MeshInstance3D Mesh(Action<SurfaceTool> fill, Material m)
+    static readonly System.Collections.Generic.Dictionary<string, ArrayMesh> Meshes = new();
+    static readonly System.Collections.Generic.Dictionary<string, BoxMesh> Boxes = new();
+
+    /// Geometry is shared between cars: only the materials differ, so a full grid of AI cars
+    /// costs one body build instead of one per car.
+    static MeshInstance3D Mesh(string key, Action<SurfaceTool> fill, Material m)
     {
-        var st = new SurfaceTool();
-        st.Begin(Godot.Mesh.PrimitiveType.Triangles);
-        fill(st);
+        if (!Meshes.TryGetValue(key, out var mesh))
+        {
+            var st = new SurfaceTool();
+            st.Begin(Godot.Mesh.PrimitiveType.Triangles);
+            fill(st);
+            st.Index();
+            st.GenerateNormals();
+            st.GenerateTangents();
+            mesh = st.Commit();
+            Meshes[key] = mesh;
+        }
         if (m is BaseMaterial3D bm) bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; // closed shells; avoids winding mistakes
-        st.Index();
-        st.GenerateNormals();
-        st.GenerateTangents();
-        return new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = m };
+        return new MeshInstance3D { Mesh = mesh, MaterialOverride = m };
     }
 
-    static void Box(Node3D parent, Vector3 size, Vector3 pos, Material m, Vector3 rot = default) =>
-        parent.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, RotationDegrees = rot, MaterialOverride = m });
+    static void Box(Node3D parent, Vector3 size, Vector3 pos, Material m, Vector3 rot = default)
+    {
+        string key = $"{size.X:F2}x{size.Y:F2}x{size.Z:F2}";
+        if (!Boxes.TryGetValue(key, out var mesh)) Boxes[key] = mesh = new BoxMesh { Size = size };
+        parent.AddChild(new MeshInstance3D { Mesh = mesh, Position = pos, RotationDegrees = rot, MaterialOverride = m });
+    }
 
-    public static Node3D Build(Color paint)
+    public static Node3D Build(Color paint) => Build(paint, new Color(0.95f, 0.95f, 0.95f));
+
+    public static Node3D Build(Color paint, Color stripe)
     {
         var root = new Node3D { Name = "Body" };
         var carbon = new StandardMaterial3D { AlbedoColor = new Color(0.03f, 0.03f, 0.035f), Roughness = 0.35f, Metallic = 0.3f };
         var glass = new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.025f, 0.03f), Roughness = 0.03f, Metallic = 0.4f, Clearcoat = 1f };
 
-        root.AddChild(Mesh(st =>
-        {
-            Loft(st, Point, Ring, Stations, 0, Mathf.Tau, 0, 1);
-            Cap(st, 0, true);
-            Cap(st, 1, false);
-        }, Livery(paint)));
+        root.AddChild(Mesh("shell", st => Loft(st, Point, Ring, Stations, 0, Mathf.Tau, 0, 1), Livery(paint, stripe)));
+        root.AddChild(Mesh("caps", st => { Cap(st, 0, true); Cap(st, 1, false); }, carbon)); // nose intake and rear panel
         // glasshouse with a painted roof panel
         Func<float, bool> roofBand = u => Mathf.Sin(u) > 0.93f;
-        root.AddChild(Mesh(st => Loft(st, Cabin, 36, 40, 0, Mathf.Pi, 0, 1, u => !roofBand(u)), glass));
-        root.AddChild(Mesh(st => Loft(st, Cabin, 36, 40, 0, Mathf.Pi, 0.06f, 0.92f, roofBand), Livery(paint)));
+        root.AddChild(Mesh("cabin", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => !roofBand(u)), glass));
+        root.AddChild(Mesh("roof", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0.06f, 0.92f, roofBand), Livery(paint, stripe)));
 
         // aero
         Box(root, new Vector3(1.9f, 0.025f, 0.32f), new Vector3(0, -0.245f, -2.3f), carbon);                 // splitter
@@ -166,15 +179,42 @@ public static class CarBody
             Box(root, new Vector3(0.12f, 0.02f, 0.02f), new Vector3(s * 0.75f, 0.42f, -0.6f), carbon);
             Box(root, new Vector3(0.36f, 0.06f, 0.06f), new Vector3(s * 0.55f, 0.02f, -2.33f), Materials.Glow(new Color(0.95f, 0.97f, 1f), 2f), new Vector3(0, s * 12, 0)); // headlights
             Box(root, new Vector3(0.42f, 0.05f, 0.04f), new Vector3(s * 0.55f, 0.2f, 2.26f), Materials.Glow(new Color(0.9f, 0.05f, 0.02f), 1.2f)); // tail lights
+            Box(root, new Vector3(0.02f, 0.06f, 0.16f), new Vector3(s * 0.60f, 0.78f, 2.06f), carbon);           // wing gurney
         }
+        // body detail: skirts, intakes, vents, ducts and the small hardware that makes a car read as a car
+        foreach (int sd in new[] { -1, 1 })
+        {
+            Box(root, new Vector3(0.05f, 0.09f, 1.32f), new Vector3(sd * 0.86f, -0.25f, 0.12f), carbon);                        // side skirt
+            Box(root, new Vector3(0.04f, 0.19f, 0.34f), new Vector3(sd * 0.90f, 0.05f, 0.66f), carbon, new Vector3(0, 0, sd * 10)); // door intake
+            Box(root, new Vector3(0.03f, 0.03f, 0.26f), new Vector3(sd * 0.79f, 0.11f, 0.66f), carbon);                         // intake blade
+            Box(root, new Vector3(0.24f, 0.012f, 0.44f), new Vector3(sd * 0.40f, 0.315f, -1.34f), carbon);                      // hood vent
+            Box(root, new Vector3(0.03f, 0.11f, 0.22f), new Vector3(sd * 0.87f, -0.17f, -2.02f), carbon, new Vector3(0, 0, sd * 18)); // canard
+            Box(root, new Vector3(0.06f, 0.10f, 0.14f), new Vector3(sd * 0.70f, -0.15f, -1.26f), carbon);                       // brake duct
+            Box(root, new Vector3(0.02f, 0.05f, 0.30f), new Vector3(sd * 0.55f, 0.30f, 1.55f), carbon);                         // rear deck vent
+        }
+        Box(root, new Vector3(1.10f, 0.022f, 0.02f), new Vector3(0, 0.31f, 2.275f), Materials.Glow(new Color(0.9f, 0.06f, 0.03f), 1.1f)); // light bar
+        Box(root, new Vector3(0.05f, 0.05f, 0.08f), new Vector3(0.62f, 0.14f, 2.24f), carbon);                                   // tow hook
+        Box(root, new Vector3(0.02f, 0.016f, 0.40f), new Vector3(-0.42f, 0.705f, -0.60f), carbon, new Vector3(0, 20, 0));         // wiper
+        Box(root, new Vector3(0.05f, 0.06f, 0.22f), new Vector3(0, 0.735f, 1.02f), carbon);                                      // shark fin
+        for (int e = -1; e <= 1; e += 2)                                                                                         // twin exhausts
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.058f, Height = 0.14f, RadialSegments = 18 },
+                Position = new Vector3(e * 0.17f, -0.145f, 2.28f),
+                RotationDegrees = new Vector3(90, 0, 0),
+                MaterialOverride = carbon,
+            });
         return root;
     }
 
     /// Tyre (rounded sidewalls) + rim (dish and five spokes) + brake disc, axis along X.
-    public static Node3D Wheel(float radius, float width, out Node3D spinPart, Node3D steerPart)
+    public static Node3D Wheel(float radius, float width, out Node3D spinPart, Node3D steerPart) =>
+        Wheel(radius, width, out spinPart, steerPart, new Color(0.12f, 0.12f, 0.13f));
+
+    public static Node3D Wheel(float radius, float width, out Node3D spinPart, Node3D steerPart, Color rim)
     {
         var tyreMat = new StandardMaterial3D { AlbedoColor = new Color(0.035f, 0.035f, 0.035f), Roughness = 0.85f };
-        var rimMat = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.13f), Metallic = 0.9f, Roughness = 0.25f };
+        var rimMat = new StandardMaterial3D { AlbedoColor = rim, Metallic = 0.9f, Roughness = 0.25f };
         var discMat = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.33f, 0.32f), Metallic = 0.8f, Roughness = 0.5f };
         var spin = new Node3D { Name = "Spin" };
         // lathe the tyre section around the X axis
@@ -185,9 +225,9 @@ public static class CarBody
             float a = -Mathf.Pi / 2 + k * Mathf.Pi / 12;
             profile.Add(new Vector2(Mathf.Lerp(rIn, radius, 0.5f) + (radius - rIn) * 0.5f * Mathf.Cos(a) * 1.0f, hw * Mathf.Sin(a) * 0.98f));
         }
-        spin.AddChild(Mesh(st => Lathe(st, profile, 40), tyreMat));
+        spin.AddChild(Mesh($"tyre{width:F2}", st => Lathe(st, profile, 44), tyreMat));
         var dish = new System.Collections.Generic.List<Vector2> { new(rIn * 1.01f, hw * 0.8f), new(rIn * 0.9f, hw * 0.55f), new(0.07f, hw * 0.35f), new(0.0f, hw * 0.35f) };
-        spin.AddChild(Mesh(st => Lathe(st, dish, 32), rimMat));
+        spin.AddChild(Mesh($"dish{width:F2}", st => Lathe(st, dish, 36), rimMat));
         for (int k = 0; k < 5; k++)
         {
             var spoke = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, rIn * 0.95f, 0.07f) }, MaterialOverride = rimMat };

@@ -1,10 +1,13 @@
 using Godot;
 
 /// Car look: sculpted body (CarBody) and wheels that follow the physics wheels.
+/// Paint, stripe and rim colour are the garage's three choices.
 public partial class CarVisual : Node3D
 {
     Car _car;
     Node3D[] _steer, _spin;
+    Color _rim;
+
     public static readonly Color[] Paints =
     {
         new(0.04f, 0.2f, 0.62f), new(0.75f, 0.06f, 0.05f), new(0.92f, 0.92f, 0.9f), new(0.05f, 0.05f, 0.06f),
@@ -12,11 +15,23 @@ public partial class CarVisual : Node3D
         new(0.4f, 0.1f, 0.5f), new(0.1f, 0.6f, 0.75f), new(0.6f, 0.15f, 0.2f), new(0.2f, 0.2f, 0.22f),
     };
 
-    public static CarVisual For(Car car, int paint = 0)
+    public static readonly Color[] Stripes =
     {
-        var v = new CarVisual { _car = car, Name = "Visual" };
+        new(0.95f, 0.95f, 0.95f), new(0.05f, 0.05f, 0.06f), new(0.9f, 0.8f, 0.1f),
+        new(0.75f, 0.06f, 0.05f), new(0.04f, 0.2f, 0.62f), new(0.72f, 0.74f, 0.76f),
+    };
+
+    public static readonly Color[] Rims =
+    {
+        new(0.12f, 0.12f, 0.13f), new(0.72f, 0.74f, 0.78f), new(0.78f, 0.6f, 0.22f),
+        new(0.88f, 0.88f, 0.9f), new(0.2f, 0.55f, 0.75f),
+    };
+
+    public static CarVisual For(Car car, int paint = 0, int stripe = 0, int rim = 0)
+    {
+        var v = new CarVisual { _car = car, Name = "Visual", _rim = Rims[rim % Rims.Length] };
         car.AddChild(v);
-        v.AddChild(CarBody.Build(Paints[paint % Paints.Length]));
+        v.AddChild(CarBody.Build(Paints[paint % Paints.Length], Stripes[stripe % Stripes.Length]));
         return v;
     }
 
@@ -29,7 +44,7 @@ public partial class CarVisual : Node3D
         {
             var steer = new Node3D();
             AddChild(steer);
-            CarBody.Wheel(s.WheelRadius, _car.Wheels[i].Front ? 0.29f : 0.33f, out _spin[i], steer);
+            CarBody.Wheel(s.WheelRadius, _car.Wheels[i].Front ? 0.29f : 0.33f, out _spin[i], steer, _rim);
             if (_car.Wheels[i].Left) steer.Scale = new Vector3(-1, 1, 1); // rim face outward on both sides
             _steer[i] = steer;
         }
