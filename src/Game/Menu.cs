@@ -1,55 +1,48 @@
 using Godot;
-using System.Linq;
+using System;
 
-/// Main menu and lobby. Esc toggles it during a race.
+/// Front end: single player, online, the garage and settings. Esc toggles it during a race.
 public partial class Menu : CanvasLayer
 {
     public NetSession Net;
     public Race Race;
-    PanelContainer _panel;
-    Label _status, _players;
+
+    Label _status, _players, _garageCaption;
     LineEdit _code;
     Button _start;
-    SpinBox _laps;
+    SpinBox _bots;
+    SubViewport _preview;
+    Node3D _spun;
 
     public override void _Ready()
     {
-        _panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = -280, OffsetRight = 280, OffsetTop = -260, OffsetBottom = 260 };
-        AddChild(_panel);
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 12);
+        Layer = 2;
+        var root = new Control { AnchorRight = 1, AnchorBottom = 1 };
+        AddChild(root);
+        root.AddChild(new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), AnchorRight = 1, AnchorBottom = 1 });
+
+        _panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = -520, OffsetRight = 520, OffsetTop = -330, OffsetBottom = 330 };
+        root.AddChild(_panel);
         var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 26);
         _panel.AddChild(margin);
-        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 24);
-        margin.AddChild(box);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(column);
 
         var title = new Label { Text = "MySim Racing", HorizontalAlignment = HorizontalAlignment.Center };
-        title.AddThemeFontSizeOverride("font_size", 40);
-        box.AddChild(title);
-        box.AddChild(Btn("Practice", () => { Race.StartPractice(); Visible = false; }));
+        title.AddThemeFontSizeOverride("font_size", 44);
+        column.AddChild(title);
+        var subtitle = new Label { Text = "Yas Marina · GT class · 480 hp", HorizontalAlignment = HorizontalAlignment.Center };
+        subtitle.AddThemeColorOverride("font_color", new Color(0.68f, 0.72f, 0.78f));
+        column.AddChild(subtitle);
 
-        var lapsRow = new HBoxContainer();
-        lapsRow.AddChild(new Label { Text = "Laps" });
-        _laps = new SpinBox { MinValue = 1, MaxValue = 50, Value = Race.Laps };
-        lapsRow.AddChild(_laps);
-        box.AddChild(lapsRow);
-
-        box.AddChild(Btn("Host online race", () => { if (Net.Host() == Error.Ok) Refresh(); }));
-        _code = new LineEdit { PlaceholderText = "Join code or IP address" };
-        box.AddChild(_code);
-        box.AddChild(Btn("Join", () => Net.Join(_code.Text)));
-        _start = Btn("Start race", () => { Race.Laps = (int)_laps.Value; Race.HostStart(); });
-        box.AddChild(_start);
-        _players = new Label();
-        box.AddChild(_players);
-        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(480, 0) };
-        box.AddChild(_status);
-        var q = new OptionButton();
-        foreach (var name in System.Enum.GetNames(typeof(Settings.Quality))) q.AddItem($"Graphics: {name}");
-        q.Selected = (int)Settings.Current;
-        q.ItemSelected += i => { Settings.Apply((Settings.Quality)(int)i, GetViewport(), Main.WorldEnv, Main.Sun); Settings.Save(); };
-        box.AddChild(q);
-        box.AddChild(Btn("Quit", () => GetTree().Quit()));
+        var tabs = new TabContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        column.AddChild(tabs);
+        tabs.AddChild(RacePage());
+        tabs.AddChild(GaragePage());
+        tabs.AddChild(OnlinePage());
+        tabs.AddChild(SettingsPage());
 
         Net.Status += s => _status.Text = s;
         Net.PlayerJoined += _ => Refresh();
@@ -58,9 +51,221 @@ public partial class Menu : CanvasLayer
         Refresh();
     }
 
-    Button Btn(string text, System.Action onPress)
+    PanelContainer _panel;
+
+    // ---- race ----
+    Control RacePage()
     {
-        var b = new Button { Text = text, CustomMinimumSize = new Vector2(0, 44) };
+        var page = new VBoxContainer { Name = "Race" };
+        page.AddThemeConstantOverride("separation", 8);
+        page.AddChild(Header("Single player"));
+        page.AddChild(Text("Race a grid of AI cars, or take the circuit on your own.", 0.66f));
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 22);
+        row.AddChild(Spin("Laps", 1, 50, 5, v => _lapsValue = (int)v));
+        _bots = Spin("Opponents", 0, 7, 3, v => _botsValue = (int)v);
+        row.AddChild(_bots);
+        page.AddChild(row);
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        buttons.AddChild(Btn("Start race", () => { Race.StartSingle(_botsValue, _lapsValue); Visible = false; }));
+        buttons.AddChild(Btn("Practice", () => { Race.StartPractice(); Visible = false; }));
+        page.AddChild(buttons);
+
+        page.AddChild(Header("Controls"));
+        page.AddChild(Text("W / S or up / down: throttle and brake   ·   A / D or left / right: steer\nSpace: handbrake   ·   C: camera   ·   R: reset to the road   ·   Esc: this menu", 0.6f));
+        page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        return page;
+    }
+
+    int _lapsValue = 5, _botsValue = 3;
+
+    // ---- garage ----
+    Control GaragePage()
+    {
+        var page = new VBoxContainer { Name = "Garage" };
+        page.AddThemeConstantOverride("separation", 8);
+        page.AddChild(Header("Garage"));
+        page.AddChild(Text("Pick a paint, a stripe and a rim colour. The car in this preview is the car you race.", 0.66f));
+
+        var split = new HBoxContainer();
+        split.AddThemeConstantOverride("separation", 18);
+        page.AddChild(split);
+
+        _preview = new SubViewport { Size = new Vector2I(520, 300), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        var frame = new SubViewportContainer { Stretch = true, CustomMinimumSize = new Vector2(520, 300) };
+        frame.AddChild(_preview);
+        split.AddChild(frame);
+        BuildPreviewStage();
+
+        var choices = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
+        choices.AddThemeConstantOverride("separation", 6);
+        split.AddChild(choices);
+        choices.AddChild(Text("Paint", 0.8f));
+        choices.AddChild(SwatchGrid(CarVisual.Paints, () => Settings.Paint, i => Settings.Paint = i, 6));
+        choices.AddChild(Text("Stripe", 0.8f));
+        choices.AddChild(SwatchGrid(CarVisual.Stripes, () => Settings.Stripe, i => Settings.Stripe = i, 6));
+        choices.AddChild(Text("Rims", 0.8f));
+        choices.AddChild(SwatchGrid(CarVisual.Rims, () => Settings.Rim, i => Settings.Rim = i, 5));
+        _garageCaption = Text("", 0.7f);
+        choices.AddChild(_garageCaption);
+
+        RefreshGarage();
+        page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        return page;
+    }
+
+    void BuildPreviewStage()
+    {
+        var env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.07f, 0.08f, 0.1f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.5f, 0.55f, 0.62f),
+            AmbientLightEnergy = 1.1f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            GlowEnabled = true,
+        };
+        _preview.AddChild(new WorldEnvironment { Environment = env });
+        _preview.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-42, -38, 0), LightEnergy = 1.8f, ShadowEnabled = true });
+        _preview.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-20, 150, 0), LightEnergy = 0.5f });
+
+        var cam = new Camera3D { Position = new Vector3(4.7f, 2.2f, 4.9f), Fov = 38 };
+        _preview.AddChild(cam);
+        cam.LookAt(new Vector3(0, 0.55f, 0), Vector3.Up);
+
+        _preview.AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(40, 40) },
+            Position = new Vector3(0, 0, 0),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.11f, 0.13f), Roughness = 0.85f },
+        });
+
+        _spun = new Node3D { Position = Vector3.Up * 0.34f };
+        _preview.AddChild(_spun);
+    }
+
+    void RefreshGarage()
+    {
+        if (_spun == null) return;
+        foreach (var child in _spun.GetChildren()) { _spun.RemoveChild(child); child.QueueFree(); }
+        _spun.AddChild(CarBody.Build(CarVisual.Paints[Settings.Paint % CarVisual.Paints.Length], CarVisual.Stripes[Settings.Stripe % CarVisual.Stripes.Length]));
+
+        var s = new CarSpec();
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2, left = i % 2 == 0;
+            var steer = new Node3D
+            {
+                Position = new Vector3((left ? -1 : 1) * (front ? s.TrackFront : s.TrackRear) / 2, 0, (front ? -1 : 1) * s.Wheelbase / 2),
+            };
+            CarBody.Wheel(s.WheelRadius, front ? 0.29f : 0.33f, out _, steer, CarVisual.Rims[Settings.Rim % CarVisual.Rims.Length]);
+            if (left) steer.Scale = new Vector3(-1, 1, 1);
+            _spun.AddChild(steer);
+        }
+        if (_garageCaption != null)
+            _garageCaption.Text = $"Paint {Settings.Paint + 1}/{CarVisual.Paints.Length}  ·  stripe {Settings.Stripe + 1}/{CarVisual.Stripes.Length}  ·  rims {Settings.Rim + 1}/{CarVisual.Rims.Length}";
+    }
+
+    Control SwatchGrid(Color[] colors, Func<int> get, Action<int> set, int perRow)
+    {
+        var grid = new GridContainer { Columns = perRow };
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        var group = new ButtonGroup();
+        for (int i = 0; i < colors.Length; i++)
+        {
+            int idx = i;
+            var b = new Button { ToggleMode = true, ButtonGroup = group, CustomMinimumSize = new Vector2(44, 30), TooltipText = $"Option {i + 1}" };
+            var normal = new StyleBoxFlat { BgColor = colors[i], CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
+            var chosen = new StyleBoxFlat { BgColor = colors[i].Lightened(0.18f), BorderColor = Colors.White, BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
+            b.AddThemeStyleboxOverride("normal", normal);
+            b.AddThemeStyleboxOverride("hover", normal);
+            b.AddThemeStyleboxOverride("pressed", chosen);
+            b.ButtonPressed = i == get();
+            b.Pressed += () => { set(idx); Settings.Save(); RefreshGarage(); };
+            grid.AddChild(b);
+        }
+        return grid;
+    }
+
+    // ---- online ----
+    Control OnlinePage()
+    {
+        var page = new VBoxContainer { Name = "Online" };
+        page.AddThemeConstantOverride("separation", 8);
+        page.AddChild(Header("Online race"));
+        page.AddChild(Text("Host a peer-to-peer race on your network, or join with a code or IP address.", 0.66f));
+        page.AddChild(Btn("Host online race", () => { if (Net.Host() == Error.Ok) Refresh(); }));
+        _code = new LineEdit { PlaceholderText = "Join code or IP address" };
+        page.AddChild(_code);
+        page.AddChild(Btn("Join", () => Net.Join(_code.Text)));
+        _start = Btn("Start race", () => { Race.Laps = _lapsValue; Race.HostStart(); });
+        page.AddChild(_start);
+        _players = Text("", 0.9f);
+        page.AddChild(_players);
+        _status = Text("", 0.7f);
+        page.AddChild(_status);
+        page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        return page;
+    }
+
+    // ---- settings ----
+    Control SettingsPage()
+    {
+        var page = new VBoxContainer { Name = "Settings" };
+        page.AddThemeConstantOverride("separation", 8);
+        page.AddChild(Header("Graphics"));
+        _q = new OptionButton();
+        foreach (var name in Enum.GetNames(typeof(Settings.Quality))) _q.AddItem(name);
+        _q.Selected = (int)Settings.Current;
+        _q.ItemSelected += i =>
+        {
+            Settings.Apply((Settings.Quality)(int)i, GetViewport(), Main.WorldEnv, Main.Sun);
+            Settings.Save();
+        };
+        page.AddChild(_q);
+        page.AddChild(Text("Low scales the 3D view down and drops shadows and reflections, for phones.\nUltra adds screen-space reflections and indirect light.", 0.6f));
+        page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        page.AddChild(Btn("Quit", () => GetTree().Quit()));
+        return page;
+    }
+
+    OptionButton _q;
+
+    // ---- helpers ----
+    static Label Header(string text)
+    {
+        var l = new Label { Text = text };
+        l.AddThemeFontSizeOverride("font_size", 24);
+        return l;
+    }
+
+    static Label Text(string text, float alpha)
+    {
+        var l = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        l.AddThemeColorOverride("font_color", new Color(1, 1, 1, alpha));
+        return l;
+    }
+
+    static SpinBox Spin(string label, int min, int max, int value, Action<double> onChanged)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Label { Text = label });
+        var box = new SpinBox { MinValue = min, MaxValue = max, Value = value, CustomMinimumSize = new Vector2(90, 0) };
+        box.ValueChanged += onChanged;
+        row.AddChild(box);
+        return box;
+    }
+
+    static Button Btn(string text, Action onPress)
+    {
+        var b = new Button { Text = text, CustomMinimumSize = new Vector2(0, 40) };
         b.Pressed += onPress;
         return b;
     }
@@ -69,7 +274,12 @@ public partial class Menu : CanvasLayer
     {
         bool online = Net.Active;
         _start.Visible = online && Multiplayer.IsServer();
-        _players.Text = online ? $"Players: {Multiplayer.GetPeers().Length + 1}" : "";
+        _players.Text = online ? $"Players: {Multiplayer.GetPeers().Length + 1}" : "Not connected";
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_spun != null) _spun.Rotation = new Vector3(0, _spun.Rotation.Y + (float)delta * 0.4f, 0);
     }
 
     public override void _UnhandledInput(InputEvent e)

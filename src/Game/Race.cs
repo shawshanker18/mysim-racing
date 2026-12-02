@@ -3,14 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-/// Race flow. Offline practice, or online where the host starts the race and keeps the standings.
-/// Each peer drives its own car; laps are timed locally and reported to the host.
+/// Race flow. Offline practice, a single-player grid against the AI, or online where the host
+/// starts the race and keeps the standings. Each peer drives its own car; laps are timed locally.
 public partial class Race : Node3D
 {
     public TrackBuilder Track;
     public ChaseCamera Cam;
     public Hud Hud;
     public int Laps = 5;
+    public int AiOpponents;               // bots on the grid in a single-player race
     public enum Phase { Menu, Countdown, Racing, Finished }
     public Phase State = Phase.Menu;
     public float Countdown;
@@ -25,6 +26,17 @@ public partial class Race : Node3D
     PlayerController _pc;
     readonly Dictionary<long, (int lap, float best, float total, bool done)> _table = new();
 
+    sealed class Entry
+    {
+        public Car Car;
+        public LapTimer Timer;
+        public bool Bot;
+        public string Name;
+    }
+
+    readonly List<Entry> _field = new();
+    float _standingsClock;
+
     public override void _Ready()
     {
         _cars = new Node3D { Name = "Cars" };
@@ -32,7 +44,19 @@ public partial class Race : Node3D
         Multiplayer.PeerDisconnected += id => _cars.GetNodeOrNull($"Car_{id}")?.QueueFree();
     }
 
-    public void StartPractice() => Begin(new[] { (long)Multiplayer.GetUniqueId() }, 0);
+    /// Solo, no opponents, unlimited laps.
+    public void StartPractice()
+    {
+        AiOpponents = 0;
+        Begin(new[] { (long)Multiplayer.GetUniqueId() }, 0);
+    }
+
+    /// Single player against a grid of AI cars.
+    public void StartSingle(int bots, int laps)
+    {
+        AiOpponents = Mathf.Max(0, bots);
+        Begin(new[] { (long)Multiplayer.GetUniqueId() }, Mathf.Max(1, laps));
+    }
 
     /// Host only: start a race with everyone connected.
     public void HostStart()
@@ -49,25 +73,42 @@ public partial class Race : Node3D
         _timer?.QueueFree();
         _pc?.QueueFree();
         _ai?.QueueFree();
-        _ai = null; _pc = null;
+        _ai = null; _pc = null; _timer = null;
+        _field.Clear();
         Laps = laps;
         _table.Clear();
         long me = Multiplayer.GetUniqueId();
         for (int i = 0; i < ids.Length; i++) Spawn(ids[i], i, ids[i] == me);
+        int bots = ids.Length == 1 ? AiOpponents : 0; // a grid of bots is a single-player thing
+        for (int i = 0; i < bots; i++) Spawn(-1 - i, ids.Length + i, false, true);
         State = ids.Length > 1 ? Phase.Countdown : Phase.Racing;
         Countdown = ids.Length > 1 ? 3f : 0f;
         Standings = "";
         Started?.Invoke();
     }
 
-    void Spawn(long id, int slot, bool local)
+    void Spawn(long id, int slot, bool local, bool bot = false)
     {
-        var car = new Car { Name = $"Car_{id}" };
+        var car = new Car { Name = bot ? $"Bot_{slot}" : $"Car_{id}" };
         _cars.AddChild(car);
-        car.SetMultiplayerAuthority((int)id);
+        car.SetMultiplayerAuthority(bot ? 1 : (int)id);
         car.Place(Track.PoseAt(-(6 + 5 * slot), 0.4f, slot % 2 == 0 ? 3f : -3f));
-        CarVisual.For(car, slot);
+        CarVisual.For(car,
+            bot ? slot + 1 : Settings.Paint,
+            bot ? slot % CarVisual.Stripes.Length : Settings.Stripe,
+            bot ? slot % CarVisual.Rims.Length : Settings.Rim);
         EngineAudio.For(car);
+
+        if (bot)
+        {
+            // a little spread across the road so the grid does not drive as one block
+            car.AddChild(new AiDriver { Car = car, Track = Track, Offset = ((slot % 3) - 1) * 1.1f });
+            var botTimer = new LapTimer { Car = car, Track = Track, Name = "LapTimer" };
+            car.AddChild(botTimer);
+            _field.Add(new Entry { Car = car, Timer = botTimer, Bot = true, Name = $"Bot {slot}" });
+            return;
+        }
+
         car.AddChild(new NetCarSync { Name = "Sync" });
         if (!local) { car.FreezeMode = RigidBody3D.FreezeModeEnum.Kinematic; car.Freeze = true; return; }
 
@@ -76,6 +117,7 @@ public partial class Race : Node3D
         _timer = new LapTimer { Car = car, Track = Track, Name = "LapTimer" };
         _timer.LapDone += OnLap;
         AddChild(_timer);
+        _field.Add(new Entry { Car = car, Timer = _timer, Bot = false, Name = "You" });
         Cam.Target = car;
         Cam.Snap();
         Hud.Car = car;
@@ -93,7 +135,26 @@ public partial class Race : Node3D
         if (Ai && _ai == null && Local != null && State == Phase.Racing) { _ai = new AiDriver { Car = Local, Track = Track }; AddChild(_ai); }
         if (_pc != null) _pc.SetPhysicsProcess(State != Phase.Countdown);
         if (State == Phase.Countdown && Local != null) Local.In = new CarInput { Brake = 1 };
-        if (_timer != null) _timer.SetPhysicsProcess(State == Phase.Racing);
+        bool running = State == Phase.Racing;
+        foreach (var e in _field) e.Timer.SetPhysicsProcess(running);
+        if (!running || _field.Count < 2) return;
+        _standingsClock += (float)delta;
+        if (_standingsClock < 0.25f) return;
+        _standingsClock = 0f;
+        UpdateStandings();
+        if (Laps > 0 && _timer != null && _timer.Lap > Laps) State = Phase.Finished;
+    }
+
+    /// Single-player order: laps done, then progress around the lap.
+    void UpdateStandings()
+    {
+        int n = Track.Centre.Length;
+        var order = _field.OrderByDescending(e => (e.Timer.Lap - 1) * n + e.Timer.Index).ToList();
+        Standings = string.Join("\n", order.Select((e, i) =>
+        {
+            int lap = Laps > 0 ? Mathf.Min(e.Timer.Lap, Laps) : e.Timer.Lap;
+            return $"{i + 1}. {e.Name}  lap {lap}  best {LapTimer.Fmt(e.Timer.Best)}";
+        }));
     }
 
     void OnLap(int lap, float time)

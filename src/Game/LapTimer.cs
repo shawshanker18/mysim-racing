@@ -13,6 +13,9 @@ public partial class LapTimer : Node
     int _index;
     bool _half;
 
+    /// Centreline point the car is nearest, used for race order.
+    public int Index => _index;
+
     public void Reset()
     {
         Lap = 1; Current = 0; _half = false;

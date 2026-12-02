@@ -29,7 +29,11 @@ public partial class Hud : CanvasLayer
         string gear = Car.Gear < 0 ? "R" : Car.Gear == 0 ? "N" : Car.Gear.ToString();
         _left.Text = $"{Mathf.Abs(Car.ForwardSpeed) * 3.6f:F0} km/h\nGear {gear}\n{Car.Rpm:F0} rpm";
         if (Laps != null)
-            _right.Text = $"Lap {Mathf.Min(Laps.Lap, Race?.Laps ?? 99)}/{Race?.Laps}\n{LapTimer.Fmt(Laps.Current)}\nBest {LapTimer.Fmt(Laps.Best)}";
+        {
+            int total = Race?.Laps ?? 0;
+            string lap = total > 0 ? $"Lap {Mathf.Min(Laps.Lap, total)}/{total}" : $"Lap {Laps.Lap}";
+            _right.Text = $"{lap}\n{LapTimer.Fmt(Laps.Current)}\nBest {LapTimer.Fmt(Laps.Best)}";
+        }
         _centre.Text = Race == null ? "" : Race.State switch
         {
             Race.Phase.Countdown => Mathf.CeilToInt(Race.Countdown).ToString(),
