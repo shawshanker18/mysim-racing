@@ -232,8 +232,7 @@ public partial class PhysicsTests : Node3D
         for (int i = 0; i < start.Length; i++)
             if (((Car)cars.GetChild(i)).GlobalPosition.DistanceTo(start[i]) > 30f) moved++;
         Check(moved == start.Length, $"every car left the grid ({moved}/{start.Length} moved 30 m)");
-        Check(!string.IsNullOrEmpty(race.Standings), $"live standings filled ({race.Standings.Split('
-').Length} places)");
+        Check(!string.IsNullOrEmpty(race.Standings), "live standings filled");
         Check(race.Local != null && race.Local == ((Car)cars.GetChild(0)), "local car is the player's entry");
     }
 
