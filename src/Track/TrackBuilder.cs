@@ -67,7 +67,7 @@ public partial class TrackBuilder : Node3D
             if (!_grid.TryGetValue(key, out var list)) _grid[key] = list = new List<int>();
             list.Add(i);
         }
-        Profile = AiDriver.SpeedProfile(this, 1.3f, 11f);
+        Profile = AiDriver.SpeedProfile(this, AiDriver.PlanGrip, AiDriver.PlanDecel);
         FindCorners();
     }
 

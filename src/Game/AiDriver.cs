@@ -4,11 +4,16 @@ using Godot;
 /// pure-pursuit steering on the centreline, wheelspin-limited throttle.
 public partial class AiDriver : Node
 {
+    public const float PlanGrip = 1.3f;   // lateral g the speed profile plans for (car does ~1.6)
+    public const float PlanDecel = 11f;   // m/s^2 the profile plans to brake with
+
     public Car Car;
     public TrackBuilder Track;
-    public float Grip = 1.3f;       // lateral g the profile plans for (below the car's ~1.6 g limit)
-    public float BrakeDecel = 11f;  // m/s^2 planned under braking
-    public float Offset;            // lateral offset from the centreline (m, + = left)
+    public float Grip = PlanGrip;
+    public float BrakeDecel = PlanDecel;
+    public float SteerGrip = 1.25f;       // lateral g the steering may ask for
+    public float YawDamping = 0.12f;      // steer input per rad/s of yaw rate error
+    public float Offset;                  // lateral offset from the centreline (m, + = left)
     public float[] Profile;
     int _index;
 
@@ -38,26 +43,51 @@ public partial class AiDriver : Node
         if (Car == null || !Car.Ready) return;
         int n = Track.Centre.Length;
         _index = Track.Nearest(Car.GlobalPosition, _index, 40);
-        float speed = Car.ForwardSpeed;
+        float v = Car.ForwardSpeed;
+        float speed = Mathf.Max(0f, v);
 
-        // pure pursuit
-        float look = 8f + 0.45f * Mathf.Max(0, speed);
-        int ahead = (_index + Mathf.RoundToInt(look / 2f)) % n; // 2 m per centreline point
+        // pure pursuit: the faster the car, the further ahead it aims, so it does not weave
+        float look = Mathf.Max(9f, 0.55f * speed);
+        int ahead = Track.Wrap(_index + Mathf.RoundToInt(look / 2f)); // 2 m per centreline point
         Vector3 target = Track.Centre[ahead] + Track.Left[ahead] * Offset;
         Vector3 local = Car.GlobalTransform.AffineInverse() * target;
         float alpha = Mathf.Atan2(local.X, -local.Z); // + = target to the right
         float steerAngle = Mathf.Atan(2f * Car.S.Wheelbase * Mathf.Sin(alpha) / look);
-        float steer = Mathf.Clamp(steerAngle / Car.S.MaxSteer, -1, 1);
 
-        // speed: aim for the profile a little ahead (covers the car's response lag)
-        float want = Profile[(_index + 6) % n];
+        // never ask the front tyres for more lateral grip than they have; a wider line is cheaper
+        // than a spin when the entry was too fast
+        float cap = Mathf.Atan(Car.S.Wheelbase * SteerGrip * 9.81f / Mathf.Max(speed * speed, 1f));
+        steerAngle = Mathf.Clamp(steerAngle, -cap, cap);
+        float steer = Mathf.Clamp(steerAngle / Car.S.MaxSteer, -1f, 1f);
+
+        // damp the yaw the car is actually doing against the yaw the corner asks for
+        float yawErr = Car.AngularVelocity.Y - speed * Track.Curv[ahead];
+        steer = Mathf.Clamp(steer + YawDamping * yawErr, -1f, 1f);
+
+        // speed: take the slowest point still ahead of the car, so it brakes for the apex it can
+        // see rather than accelerating towards a faster point past it
+        int window = Mathf.Max(1, Mathf.RoundToInt(0.35f * speed / 2f));
+        float want = Profile[_index];
+        for (int k = 1; k <= window; k++) want = Mathf.Min(want, Profile[Track.Wrap(_index + k)]);
         float err = want - speed;
-        float throttle = Mathf.Clamp(err * 0.4f + 0.3f, 0, 1);
-        float brake = Mathf.Clamp(-err * 0.25f, 0, 1);
-        if (err < -1.5f) throttle = 0;
+        float throttle = Mathf.Clamp(0.12f + 0.5f * err, 0f, 1f);
+        float brake = Mathf.Clamp(-0.25f * err, 0f, 1f);
+
+        // combined-grip budget: power only what the tyres are not already using sideways
+        float latUse = Mathf.Clamp(speed * speed * Mathf.Abs(Track.Curv[_index]) / (SteerGrip * 9.81f), 0f, 1f);
+        throttle *= Mathf.Sqrt(1f - latUse * latUse);
         float rearSlip = Mathf.Max(Car.Wheels[2].Kappa, Car.Wheels[3].Kappa);
         if (rearSlip > Car.S.Tyre.KappaPeak) throttle *= 0.5f;
-        throttle = Mathf.Min(throttle, 1f - 0.6f * Mathf.Abs(steer)); // feed power in as the wheel straightens
+
+        // once it is sideways: stop feeding the slide, settle the car, steer into the direction of travel
+        float beta = Mathf.Atan2(Car.LinearVelocity.Dot(Car.GlobalBasis.X), Mathf.Max(1f, speed));
+        if (Mathf.Abs(beta) > 0.12f)
+        {
+            throttle = 0f;
+            brake = Mathf.Max(brake, 0.15f);
+            float into = Mathf.Clamp((Mathf.Abs(beta) - 0.12f) * 4f, 0f, 1f);
+            steer = Mathf.Lerp(steer, Mathf.Sign(beta), into);
+        }
 
         Car.In = new CarInput { Throttle = throttle, Brake = brake, Steer = steer };
     }

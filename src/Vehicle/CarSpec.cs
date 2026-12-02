@@ -25,6 +25,7 @@ public sealed class CarSpec
 
     // steering
     public float MaxSteer = 0.42f;    // rad at the wheel (~24 deg)
+    public float SteerRate = 6f;      // rad/s at the wheel; a rack cannot step instantly
 
     // engine: rpm -> Nm
     public float[] TorqueRpm = { 1000, 3000, 5000, 6500, 7500, 8500, 9000 };

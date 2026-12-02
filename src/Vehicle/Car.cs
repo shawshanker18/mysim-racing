@@ -108,7 +108,8 @@ public partial class Car : RigidBody3D
             w.BrakeTorque = brake * S.BrakeTorque * (w.Front ? S.BrakeBias : 1 - S.BrakeBias) / 2;
             if (!w.Front && In.Handbrake) w.BrakeTorque += S.HandbrakeTorque / 2;
             if (S.Abs && brake > 0 && w.Kappa < -1.2f * S.Tyre.KappaPeak) w.BrakeTorque *= 0.3f;
-            w.Steer = w.Front ? -In.Steer * S.MaxSteer : 0; // + angle = left
+            float target = w.Front ? -In.Steer * S.MaxSteer : 0f; // + angle = left
+            w.Steer = Mathf.MoveToward(w.Steer, target, S.SteerRate * dt); // a rack cannot teleport
         }
     }
 
@@ -140,8 +141,9 @@ public partial class Car : RigidBody3D
                     w.Drag = (float)c.GetMeta("drag", 0f);
                 }
                 w.Normal = (Vector3)hit["normal"];
-                float d = from.DistanceTo(w.ContactPoint);
-                w.SuspLength = d - S.WheelRadius;
+                // raw length: negative once the suspension is past the bump stop, which is what
+                // the bump-stop term below reads
+                w.SuspLength = from.DistanceTo(w.ContactPoint) - S.WheelRadius;
                 w.Compression = S.RestLength - Mathf.Clamp(w.SuspLength, 0, S.RestLength);
             }
             else { w.Compression = 0; w.SuspLength = S.RestLength; }
