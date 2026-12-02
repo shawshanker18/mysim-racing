@@ -29,6 +29,7 @@ public partial class PhysicsTests : Node3D
         await Run("reverse", Reverse);
         await Run("power out of a bend at 100 km/h", PowerExit);
         await Run("AI lap of Yas Marina", AiLap);
+        await Run("single player grid", Grid);
 
         foreach (var line in _report) GD.Print(line);
         GD.Print(_failed ? "PHYSICS TESTS: FAIL" : "PHYSICS TESTS: PASS");
@@ -206,6 +207,34 @@ public partial class PhysicsTests : Node3D
         Check(lap > 0, $"completed a lap: {LapTimer.Fmt(lap)} (top speed {vmax * 3.6f:F0} km/h)");
         Check(lap > 105 && lap < 160, "lap time in 1:45-2:40");
         Check(worstOff < track.HalfWidth + 1.2f, $"stayed on the road + kerbs: worst offset {worstOff:F1} m (< {track.HalfWidth + 1.2f:F1})");
+    }
+
+    /// A single-player race must put the player and the bots on the grid, and they must all go.
+    async Task Grid()
+    {
+        var track = new TrackBuilder { Dress = false };
+        AddChild(track);
+        var cam = new ChaseCamera();
+        AddChild(cam);
+        var hud = new Hud();
+        AddChild(hud);
+        var race = new Race { Track = track, Cam = cam, Hud = hud, Laps = 2 };
+        AddChild(race);
+        await Step(2);
+        race.StartSingle(3, 2);
+        await Step(2);
+        var cars = race.GetNode("Cars");
+        Check(cars.GetChildCount() == 4, $"grid has the player and 3 bots ({cars.GetChildCount()} cars)");
+        var start = new Vector3[cars.GetChildCount()];
+        for (int i = 0; i < start.Length; i++) start[i] = ((Car)cars.GetChild(i)).GlobalPosition;
+        await Step(240 * 8);
+        int moved = 0;
+        for (int i = 0; i < start.Length; i++)
+            if (((Car)cars.GetChild(i)).GlobalPosition.DistanceTo(start[i]) > 30f) moved++;
+        Check(moved == start.Length, $"every car left the grid ({moved}/{start.Length} moved 30 m)");
+        Check(!string.IsNullOrEmpty(race.Standings), $"live standings filled ({race.Standings.Split('
+').Length} places)");
+        Check(race.Local != null && race.Local == ((Car)cars.GetChild(0)), "local car is the player's entry");
     }
 
     async Task PowerExit()
