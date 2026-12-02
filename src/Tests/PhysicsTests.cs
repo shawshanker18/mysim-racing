@@ -10,7 +10,7 @@ public partial class PhysicsTests : Node3D
     readonly List<string> _report = new();
     bool _failed;
     Car _car;
-    int _steps;
+    int _steps, _lastSlide;
 
     public override async void _Ready()
     {
@@ -162,6 +162,17 @@ public partial class PhysicsTests : Node3D
                 worstOff = Mathf.Max(worstOff, Mathf.Abs(off));
                 vmax = Mathf.Max(vmax, _car.ForwardSpeed);
                 if (_steps % 480 == 0) _report.Add($"  t {_steps / 240} s idx {hint} v {Speed * 3.6f:F0} plan {ai.Profile[hint] * 3.6f:F0} off {off:F1} steer {_car.In.Steer:F2} thr {_car.In.Throttle:F2} brk {_car.In.Brake:F2}");
+                // a slide is where the AI lap goes wrong, so record the first moments of one in full
+                var lv = _car.LinearVelocity;
+                float beta = Mathf.RadToDeg(Mathf.Atan2(lv.Dot(_car.GlobalBasis.X), Mathf.Max(0.5f, Speed)));
+                float yawRate = Mathf.RadToDeg(_car.AngularVelocity.Y);
+                if ((Mathf.Abs(beta) > 6f || Mathf.Abs(yawRate) > 45f) && _steps - _lastSlide > 24)
+                {
+                    _lastSlide = _steps;
+                    string wd = string.Join(" | ", System.Linq.Enumerable.Select(_car.Wheels, x =>
+                        $"{(x.Front ? "F" : "R")}{(x.Left ? "L" : "R")} a{Mathf.RadToDeg(x.Alpha):F0} k{x.Kappa:F2} Fz{x.Load:F0} g{x.Grip:F2}"));
+                    _report.Add($"  slide t {_steps / 240f:F1} idx {hint} v {Speed * 3.6f:F0} beta {beta:F1} yaw {yawRate:F0} off {off:F1} steer {_car.In.Steer:F2} thr {_car.In.Throttle:F2} brk {_car.In.Brake:F2} :: {wd}");
+                }
             });
         ai.QueueFree(); timer.QueueFree(); track.QueueFree();
         for (int i = 0; i < track.Centre.Length; i += 50) _report.Add($"  plan idx {i}: {ai.Profile[i] * 3.6f:F0} km/h, curv {track.Curv[i]:F4}");
