@@ -228,8 +228,11 @@ public static class CarBody
             profile.Add(new Vector2(Mathf.Lerp(rIn, radius, 0.5f) + (radius - rIn) * 0.5f * Mathf.Cos(a) * 1.0f, hw * Mathf.Sin(a) * 0.98f));
         }
         spin.AddChild(Mesh($"tyre{width:F2}", st => Lathe(st, profile, 44), tyreMat));
-        var dish = new System.Collections.Generic.List<Vector2> { new(rIn * 1.01f, hw * 0.8f), new(rIn * 0.9f, hw * 0.55f), new(0.07f, hw * 0.35f), new(0.0f, hw * 0.35f) };
+        // rim lip and an open face: the gaps between the spokes show the dark disc behind,
+        // which is what makes a wheel read as a wheel instead of a solid silver plate
+        var dish = new System.Collections.Generic.List<Vector2> { new(rIn * 1.01f, hw * 0.78f), new(rIn * 0.92f, hw * 0.54f), new(rIn * 0.58f, hw * 0.38f) };
         spin.AddChild(Mesh($"dish{width:F2}", st => Lathe(st, dish, 36), rimMat));
+        spin.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = rIn * 0.19f, BottomRadius = rIn * 0.21f, Height = 0.05f, RadialSegments = 18 }, MaterialOverride = discMat, RotationDegrees = new Vector3(0, 0, 90), Position = new Vector3(hw * 0.34f, 0, 0) });
         for (int k = 0; k < 5; k++)
         {
             var spoke = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, rIn * 1.02f, 0.085f) }, MaterialOverride = rimMat };
