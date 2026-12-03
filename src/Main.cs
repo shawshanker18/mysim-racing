@@ -98,7 +98,7 @@ public partial class Main : Node3D
         {
             if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
             instances++;
-            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) tris += mi.Mesh.SurfaceGetArrayLen(i) / 3;
+            tris += mi.Mesh.GetFaces().Length / 3;
         }
         GD.Print($"MESH STATS {label}: {instances} instances, {tris} triangles");
     }
