@@ -177,8 +177,9 @@ public partial class Car : RigidBody3D
             w.Compression = Mathf.Max(0f, comp);
             w.SuspLength = w.Travel;
 
-            // the spring pushes the chassis up at the strut top, the wheel down at the hub
-            st.ApplyForce(up * spring, xf * w.Mount - xf.Origin);
+            // the spring pushes the chassis up at the strut top. Use world up: pushing along the
+            // body's own up axis gives a pitched car a horizontal force, and it creeps.
+            st.ApplyForce(Vector3.Up * spring, xf * w.Mount - xf.Origin);
 
             // tyre vertical compliance decides whether the wheel is actually on the road
             float clearance = w.GroundDist - S.WheelRadius;
@@ -201,7 +202,7 @@ public partial class Car : RigidBody3D
             Vector3 heading = fwd.Rotated(up, w.Steer);
             Vector3 lng = (heading - n * heading.Dot(n)).Normalized();
             Vector3 lat = lng.Cross(n);
-            Vector3 vel = st.GetVelocityAtLocalPosition(w.ContactPoint - xf.Origin);
+            Vector3 vel = st.GetVelocityAtLocalPosition(xf.AffineInverse() * w.ContactPoint);
             float vx = vel.Dot(lng), vy = vel.Dot(lat);
             float r = S.WheelRadius;
 
