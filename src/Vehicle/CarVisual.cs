@@ -49,6 +49,7 @@ public partial class CarVisual : Node3D
             _steer[i] = steer;
         }
         SkidMarks.For(_car);   // what the tyres leave behind outlives the frame
+        TyreSmoke.For(_car);
     }
 
     public override void _Process(double delta)
