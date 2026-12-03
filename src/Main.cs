@@ -186,6 +186,9 @@ public partial class Main : Node3D
         GD.Print($"drift shot: straight up to {car.ForwardSpeed * 3.6f:F0} km/h");
         Input.ActionPress("steer_left");
         for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // a chase view while the tyres are still sliding, then the whole arc from above
+        for (int f = 0; f < 8; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/drift_chase.png");
         Input.ActionRelease("steer_left");
         Input.ActionRelease("throttle");
         for (int i = 0; i < 120; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

@@ -32,7 +32,7 @@ public partial class SkidMarks : MeshInstance3D
         {
             VertexColorUseAsAlbedo = true,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(1, 1, 1, 0.72f),
+            AlbedoColor = new Color(1, 1, 1, 0.82f),
             Roughness = 0.95f,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -70,7 +70,7 @@ public partial class SkidMarks : MeshInstance3D
 
             Vector3 along = seg / len;
             Vector3 up = w.Normal.LengthSquared() > 0.1f ? w.Normal.Normalized() : Vector3.Up;
-            Vector3 across = along.Cross(up).Normalized() * (w.Front ? 0.29f : 0.33f) * 0.5f;
+            Vector3 across = along.Cross(up).Normalized() * (w.Front ? 0.31f : 0.35f) * 0.5f;
             Vector3 a = _last[i] + up * 0.02f, b = p + up * 0.02f;
             var shade = w.Grip < 0.8f ? new Color(0.42f, 0.36f, 0.26f) : new Color(0.03f, 0.03f, 0.035f);
 
