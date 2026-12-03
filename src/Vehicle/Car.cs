@@ -12,7 +12,9 @@ public sealed class Wheel
     public bool Front, Left, Driven;
     public float Omega, SpinAngle, Steer;
     public float Compression, PrevCompression, SuspLength;
-    public bool Contact;
+    public float Travel, TravelVel;   // unsprung mass: distance from the mount to the hub, and its rate
+    public bool Contact, HasGround;
+    public float GroundDist;          // mount to road, along the suspension
     public Vector3 ContactPoint, Normal;
     public float Load, Kappa, Alpha, Fx, Fy;
     public float Grip = 1f, Drag;   // from the surface under the tyre
@@ -56,6 +58,7 @@ public partial class Car : RigidBody3D
             new Wheel { Mount = new(-S.TrackRear / 2, S.MountHeight, hz), Front = false, Left = true, Driven = true },
             new Wheel { Mount = new(S.TrackRear / 2, S.MountHeight, hz), Front = false, Left = false, Driven = true },
         };
+        foreach (var w in Wheels) { w.Travel = S.RestLength; w.SuspLength = S.RestLength; }
         Rpm = S.IdleRpm;
     }
 
@@ -133,31 +136,28 @@ public partial class Car : RigidBody3D
         var space = st.GetSpaceState();
         Drivetrain(dt);
 
-        // pass 1: suspension geometry
+        // pass 1: find the road under each wheel. The wheel has its own mass and travel now,
+        // so this only locates the surface; the spring and the tyre decide the forces.
         foreach (var w in Wheels)
         {
-            Vector3 from = xf * w.Mount, to = from - up * (S.RestLength + S.WheelRadius);
+            Vector3 from = xf * w.Mount, to = from - up * (S.RestLength + S.WheelRadius + 0.06f);
             _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { GetRid() } };
             _ray.From = from; _ray.To = to;
             using var hit = space.IntersectRay(_ray);
-            w.PrevCompression = w.Compression;
-            w.Contact = hit.Count > 0;
-            if (w.Contact)
+            w.HasGround = hit.Count > 0;
+            w.Grip = 1f; w.Drag = 0f;
+            w.GroundDist = S.RestLength + S.WheelRadius; // nothing under it: hangs at full droop
+            if (w.HasGround)
             {
                 w.ContactPoint = (Vector3)hit["position"];
-                w.Grip = 1f; w.Drag = 0f;
                 if (hit["collider"].AsGodotObject() is Node c && c.HasMeta("grip"))
                 {
                     w.Grip = (float)c.GetMeta("grip");
                     w.Drag = (float)c.GetMeta("drag", 0f);
                 }
                 w.Normal = (Vector3)hit["normal"];
-                // raw length: negative once the suspension is past the bump stop, which is what
-                // the bump-stop term below reads
-                w.SuspLength = from.DistanceTo(w.ContactPoint) - S.WheelRadius;
-                w.Compression = S.RestLength - Mathf.Clamp(w.SuspLength, 0, S.RestLength);
+                w.GroundDist = from.DistanceTo(w.ContactPoint);
             }
-            else { w.Compression = 0; w.SuspLength = S.RestLength; }
         }
 
         // pass 2: loads, tyres, wheel spin
@@ -165,21 +165,37 @@ public partial class Car : RigidBody3D
         {
             var w = Wheels[i];
             var other = Wheels[i ^ 1]; // same axle, other side
+
+            float k = w.Front ? S.SpringFront : S.SpringRear;
+            float comp = S.RestLength - w.Travel;   // + = compressed
+            float compVel = -w.TravelVel;           // + = compressing
+            float c = compVel > 0 ? (w.Front ? S.BumpFront : S.BumpRear) : (w.Front ? S.ReboundFront : S.ReboundRear);
+            float arb = (w.Front ? S.ArbFront : S.ArbRear) * (comp - other.Compression);
+            float bumpStop = w.Travel < 0 ? -w.Travel * S.BumpStop : 0;
+            float spring = Mathf.Max(0f, k * comp + c * compVel + arb + bumpStop);
+            w.Load = spring;
+            w.Compression = Mathf.Max(0f, comp);
+            w.SuspLength = w.Travel;
+
+            // the spring pushes the chassis up at the strut top, the wheel down at the hub
+            st.ApplyForce(up * spring, xf * w.Mount - xf.Origin);
+
+            // tyre vertical compliance decides whether the wheel is actually on the road
+            float clearance = w.GroundDist - S.WheelRadius;
+            float tyreComp = w.HasGround ? w.Travel - clearance : 0f;
+            w.Contact = w.HasGround && tyreComp > 0f;
+            float tyreForce = w.Contact ? Mathf.Max(0f, tyreComp * S.TyreVertical + w.TravelVel * S.TyreDamper) : 0f;
+            w.TravelVel += ((spring + S.UnsprungMass * G - tyreForce) / S.UnsprungMass) * dt;
+            w.Travel = Mathf.Clamp(w.Travel + w.TravelVel * dt, -0.04f, S.RestLength + 0.10f);
+
             if (!w.Contact)
             {
-                w.Load = w.Fx = w.Fy = 0;
+                w.Fx = w.Fy = 0;
                 w.Omega += dt * (w.DriveTorque - Mathf.Sign(w.Omega) * w.BrakeTorque) / S.WheelInertia;
                 w.Omega *= 0.999f;
                 w.SpinAngle += w.Omega * dt;
                 continue;
             }
-            float k = w.Front ? S.SpringFront : S.SpringRear;
-            float compVel = (w.Compression - w.PrevCompression) / dt;
-            float c = compVel > 0 ? (w.Front ? S.BumpFront : S.BumpRear) : (w.Front ? S.ReboundFront : S.ReboundRear);
-            float arb = (w.Front ? S.ArbFront : S.ArbRear) * (w.Compression - other.Compression);
-            float stop = w.SuspLength < 0 ? -w.SuspLength * S.BumpStop : 0;
-            float susp = Mathf.Max(0, k * w.Compression + c * compVel + arb + stop);
-            w.Load = susp;
 
             Vector3 n = w.Normal;
             Vector3 heading = fwd.Rotated(up, w.Steer);
@@ -216,7 +232,7 @@ public partial class Car : RigidBody3D
             f.X -= (S.RollingResistance + w.Drag) * w.Load * Mathf.Clamp(vx, -1, 1);
             w.Fx = f.X; w.Fy = f.Y;
 
-            st.ApplyForce(n * susp + lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
+            st.ApplyForce(lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
         }
 
         // limited-slip differential: move the two driven wheels toward each other's speed, capped
@@ -243,7 +259,7 @@ public partial class Car : RigidBody3D
     {
         GlobalTransform = at;
         LinearVelocity = AngularVelocity = Vector3.Zero;
-        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; }
+        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; w.Travel = S.RestLength; w.TravelVel = 0; }
         Gear = 1;
     }
 }

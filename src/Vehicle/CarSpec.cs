@@ -13,6 +13,9 @@ public sealed class CarSpec
     public float TrackFront = 1.65f, TrackRear = 1.62f;
     public float WheelRadius = 0.34f;
     public float WheelInertia = 1.2f;  // kg m^2 per wheel incl. brake disc
+    public float UnsprungMass = 42f;   // kg per corner: hub, disc, upright
+    public float TyreVertical = 200000f; // N/m vertical tyre stiffness
+    public float TyreDamper = 1400f;     // N s/m vertical tyre damping
     public float MountHeight = 0.12f;
 
     // suspension
