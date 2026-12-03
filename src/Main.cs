@@ -47,17 +47,60 @@ public partial class Main : Node3D
         var shotArg = args.FirstOrDefault(a => a.StartsWith("--shots="));
         if (shotArg != null) { hud.Visible = false; _race.StartPractice(); await Shots(shotArg["--shots=".Length..]); return; }
 
+        var carArg = args.FirstOrDefault(a => a.StartsWith("--car-shots="));
+        if (carArg != null) { hud.Visible = false; _race.StartPractice(); await CarShots(carArg["--car-shots=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
         AddChild(menu);
         AddChild(new TouchControls());
         var b = _track.Bounds();
-        _cam.Position = b.GetCenter() + new Vector3(0, 900, 700);
+        float span = Mathf.Max(b.Size.X, b.Size.Z);
+        _cam.Position = b.GetCenter() + new Vector3(span * 0.22f, span * 0.16f, span * 0.32f);
         _cam.LookAt(b.GetCenter(), Vector3.Up);
 
         var menuArg = args.FirstOrDefault(a => a.StartsWith("--menu-shot="));
         if (menuArg != null) await MenuShot(menuArg["--menu-shot=".Length..], menu);
+    }
+
+    async System.Threading.Tasks.Task CarShots(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        var cam = new Camera3D { Far = 12000, Fov = 45 };
+        AddChild(cam);
+        await ToSignal(GetTree().CreateTimer(3), Timer.SignalName.Timeout);
+        var poses = new (string, Vector3, Vector3)[]
+        {
+            ("car_side", new Vector3(-5.2f, 0.55f, -0.15f), new Vector3(0, 0.12f, 0)),
+            ("car_front_quarter", new Vector3(3.4f, 1.25f, -5.4f), new Vector3(0, 0.30f, 0)),
+            ("car_rear_quarter", new Vector3(3.8f, 1.45f, 5.2f), new Vector3(0, 0.30f, 0)),
+            ("car_top_quarter", new Vector3(3.0f, 4.6f, 3.2f), new Vector3(0, 0.15f, 0)),
+        };
+        foreach (var (name, offset, aim) in poses)
+        {
+            cam.GlobalPosition = _car.GlobalTransform * offset;
+            cam.LookAt(_car.GlobalTransform * aim, Vector3.Up);
+            cam.MakeCurrent();
+            for (int f = 0; f < 12; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+            GD.Print($"shot {name}");
+        }
+        PrintMeshStats(_car, "car");
+        PrintMeshStats(_track, "track");
+        GetTree().Quit();
+    }
+
+    static void PrintMeshStats(Node root, string label)
+    {
+        int instances = 0, tris = 0;
+        foreach (var n in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
+            instances++;
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) tris += mi.Mesh.SurfaceGetArrayLen(i) / 3;
+        }
+        GD.Print($"MESH STATS {label}: {instances} instances, {tris} triangles");
     }
 
     /// Capture the front end for review: the garage preview needs a real frame to prove it draws.

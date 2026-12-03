@@ -36,6 +36,10 @@ public static class CarBody
         float top = Hood(t) + Fender(t) * S(0.45f, 0.92f, side) + 0.008f * Bump(side, 0.9f, 0.05f);
         float mid = bot + 0.42f * (top - bot);
         float y = s >= 0 ? mid + (top - mid) * Mathf.Pow(s, 2f / n) : mid - (mid - bot) * Mathf.Pow(-s, 2f / n);
+        // side intake and fender vent: recess the skin, so the dark mesh sits in the body
+        float flank = Bump(s, 0f, 0.32f);
+        float carve = 0.032f * Bump(t, 0.665f, 0.055f) * flank + 0.014f * Bump(t, 0.315f, 0.045f) * Bump(s, 0.30f, 0.22f);
+        x -= Mathf.Sign(x) * carve * Mathf.Clamp(Mathf.Abs(x) / Mathf.Max(hw, 0.01f), 0f, 1f);
         // wheel-arch openings: lift the lower flanks onto the arch circle
         foreach (float az in ArchZ)
         {
@@ -116,7 +120,7 @@ public static class CarBody
         return new StandardMaterial3D
         {
             AlbedoTexture = ImageTexture.CreateFromImage(img),
-            Metallic = 0.55f, Roughness = 0.28f, Clearcoat = 1f, ClearcoatRoughness = 0.04f,
+            Metallic = 0.78f, Roughness = 0.34f, Clearcoat = 1f, ClearcoatRoughness = 0.03f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
     }
@@ -188,8 +192,11 @@ public static class CarBody
         foreach (int sd in new[] { -1, 1 })
         {
             Box(root, new Vector3(0.045f, 0.07f, 1.24f), new Vector3(sd * 0.90f, -0.20f, 0.10f), carbon);                        // sill blade
-            Box(root, new Vector3(0.03f, 0.15f, 0.32f), new Vector3(sd * 0.925f, 0.02f, 0.62f), carbon, new Vector3(0, 0, sd * 8)); // door intake
-            Box(root, new Vector3(0.02f, 0.02f, 0.24f), new Vector3(sd * 0.905f, 0.09f, 0.62f), carbon);                        // intake blade
+            // dark mesh sitting in the sculpted recess, positioned from the skin itself
+            Vector3 intake = Point(0.665f, sd > 0 ? 0f : Mathf.Pi);
+            Box(root, new Vector3(0.014f, 0.125f, 0.28f), intake - new Vector3(sd * 0.004f, 0f, 0f), carbon);
+            Vector3 vent = Point(0.315f, sd > 0 ? 0.30f : Mathf.Pi - 0.30f);
+            Box(root, new Vector3(0.012f, 0.05f, 0.13f), vent - new Vector3(sd * 0.004f, 0f, 0f), carbon);
             Box(root, new Vector3(0.24f, 0.012f, 0.44f), new Vector3(sd * 0.40f, 0.315f, -1.34f), carbon);                      // hood vent
             Box(root, new Vector3(0.025f, 0.09f, 0.20f), new Vector3(sd * 0.80f, -0.13f, -2.00f), carbon, new Vector3(0, 0, sd * 16)); // canard
             Box(root, new Vector3(0.05f, 0.08f, 0.12f), new Vector3(sd * 0.74f, -0.16f, -1.26f), carbon);                       // brake duct
