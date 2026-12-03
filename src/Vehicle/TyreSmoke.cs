@@ -17,8 +17,9 @@ public partial class TyreSmoke : Node3D
             for (int x = 0; x < N; x++)
             {
                 float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
-                float a = Mathf.Clamp(1f - Mathf.Sqrt(dx * dx + dy * dy), 0f, 1f);
-                img.SetPixel(x, y, new Color(1, 1, 1, a * a));
+                // reach zero well inside the quad so no square edge can ever show
+                float a = Mathf.Clamp(1f - Mathf.Sqrt(dx * dx + dy * dy) * 1.9f, 0f, 1f);
+                img.SetPixel(x, y, new Color(1, 1, 1, a * a * a));
             }
         return ImageTexture.CreateFromImage(img);
     }
@@ -28,7 +29,7 @@ public partial class TyreSmoke : Node3D
         var smoke = new TyreSmoke { _car = car, Name = "TyreSmoke", TopLevel = true };
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.88f, 0.88f, 0.86f, 0.5f),
+            AlbedoColor = new Color(0.88f, 0.88f, 0.86f, 0.34f),
             AlbedoTexture = SoftPuff(),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -41,9 +42,9 @@ public partial class TyreSmoke : Node3D
             var p = new CpuParticles3D
             {
                 Name = $"Puff{i}",
-                Mesh = new QuadMesh { Size = new Vector2(1.4f, 1.4f), Material = mat },
-                Amount = 24,
-                Lifetime = 0.9,
+                Mesh = new QuadMesh { Size = new Vector2(0.95f, 0.95f), Material = mat },
+                Amount = 30,
+                Lifetime = 1.15,
                 LocalCoords = false,
                 Emitting = false,
                 EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere,
@@ -55,8 +56,8 @@ public partial class TyreSmoke : Node3D
                 InitialVelocityMax = 2.4f,
                 AngularVelocityMin = -60f,
                 AngularVelocityMax = 60f,
-                ScaleAmountMin = 0.45f,
-                ScaleAmountMax = 1.15f,
+                ScaleAmountMin = 0.5f,
+                ScaleAmountMax = 1.7f,
                 DampingMin = 0.4f,
                 DampingMax = 1.2f,
             };
