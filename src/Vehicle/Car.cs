@@ -19,7 +19,8 @@ public sealed class Wheel
     public float Load, Kappa, Alpha, Fx, Fy;
     public float Grip = 1f, Drag;   // from the surface under the tyre
     public float DriveTorque, BrakeTorque;
-    public float Temp = 0.35f;       // tyre carcass temperature, 0.35 cold .. 1.15 overheated
+    public float Temp = 0.70f;       // carcass temperature: 0.35 cold, 0.80 peak grip, 1.15 overheated.
+                                     // cars leave the garage on tyre warmers, so they start near peak
 }
 
 /// Ray-cast suspension car on a rigid body. Forces are applied in _IntegrateForces at the tyre contact points.
@@ -267,7 +268,7 @@ public partial class Car : RigidBody3D
     {
         GlobalTransform = at;
         LinearVelocity = AngularVelocity = Vector3.Zero;
-        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; w.Travel = S.RestLength; w.TravelVel = 0; }
+        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; w.Travel = S.RestLength; w.TravelVel = 0; w.Temp = 0.70f; }
         Gear = 1;
     }
 }
