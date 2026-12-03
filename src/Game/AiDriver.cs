@@ -20,6 +20,7 @@ public partial class AiDriver : Node
     public float[] Profile;
     int _index;
     float _dodge;                         // lateral bias to the open side of the car ahead
+    float _stuck;                         // seconds spent going nowhere while the race is on
 
     public override void _Ready() => Profile = Track.Profile ?? SpeedProfile(Track, Grip, BrakeDecel);
 
@@ -110,6 +111,17 @@ public partial class AiDriver : Node
             brake = Mathf.Max(brake, 0.15f);
             float into = Mathf.Clamp((Mathf.Abs(beta) - 0.12f) * 4f, 0f, 1f);
             steer = Mathf.Lerp(steer, Mathf.Sign(beta), into);
+        }
+
+        // recovery: a driver that has been stationary for a while is beached on a kerb or a wall,
+        // and the only sensible thing is to put it back on the racing line
+        _stuck = Mathf.Abs(speed) < 1.5f && Race != null && Race.State == global::Race.Phase.Racing
+            ? _stuck + (float)delta : 0f;
+        if (_stuck > 6f)
+        {
+            Car.Place(Track.PoseAt(Track.Wrap(_index + 6), 0.4f, 0f));
+            _stuck = 0f;
+            return;
         }
 
         Car.In = new CarInput { Throttle = throttle, Brake = brake, Steer = steer };
