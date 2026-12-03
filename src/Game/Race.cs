@@ -12,6 +12,7 @@ public partial class Race : Node3D
     public Hud Hud;
     public int Laps = 5;
     public int AiOpponents;               // bots on the grid in a single-player race
+    public float AiPace = 1f;             // 0.85 rookie, 0.95 pro, 1.0 ace
     public enum Phase { Menu, Countdown, Racing, Finished }
     public Phase State = Phase.Menu;
     public float Countdown;
@@ -102,7 +103,7 @@ public partial class Race : Node3D
         if (bot)
         {
             // a little spread across the road so the grid does not drive as one block
-            car.AddChild(new AiDriver { Car = car, Track = Track, Offset = ((slot % 3) - 1) * 1.1f });
+            car.AddChild(new AiDriver { Car = car, Track = Track, Offset = ((slot % 3) - 1) * 1.1f, Pace = AiPace });
             var botTimer = new LapTimer { Car = car, Track = Track, Name = "LapTimer" };
             car.AddChild(botTimer);
             _field.Add(new Entry { Car = car, Timer = botTimer, Bot = true, Name = $"Bot {slot}" });

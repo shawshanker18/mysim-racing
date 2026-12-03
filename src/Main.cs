@@ -119,6 +119,23 @@ public partial class Main : Node3D
         GetTree().Quit();
     }
 
+    float _frameTime;
+    int _frames;
+
+    /// High preset adapts the 3D resolution to the machine instead of dropping frames.
+    public override void _Process(double delta)
+    {
+        if (_race == null || Settings.Current != Settings.Quality.High) return;
+        _frameTime += (float)delta;
+        if (++_frames < 60) return;
+        float ms = _frameTime / _frames * 1000f;
+        _frameTime = 0; _frames = 0;
+        var vp = GetViewport();
+        float scale = vp.Scaling3DScale;
+        if (ms > 22f) vp.Scaling3DScale = Mathf.Max(0.7f, scale - 0.06f);
+        else if (ms < 14f) vp.Scaling3DScale = Mathf.Min(1f, scale + 0.04f);
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         if (_car == null || _car.Freeze) return;

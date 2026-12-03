@@ -15,6 +15,7 @@ public partial class AiDriver : Node
     public float SteerGain = 1.35f;       // wheel angle per Ackermann angle: this car understeers
     public float YawDamping = 0.12f;      // steer input per rad/s of yaw rate error
     public float Offset;                  // lateral offset from the centreline (m, + = left)
+    public float Pace = 1f;               // fraction of the planned speed this driver dares to use
     public float[] Profile;
     int _index;
 
@@ -72,6 +73,7 @@ public partial class AiDriver : Node
         int window = Mathf.Max(1, Mathf.RoundToInt(0.35f * speed / 2f));
         float want = Profile[_index];
         for (int k = 1; k <= window; k++) want = Mathf.Min(want, Profile[Track.Wrap(_index + k)]);
+        want *= Pace;
         float err = want - speed;
         float throttle = Mathf.Clamp(0.12f + 0.5f * err, 0f, 1f);
         float brake = Mathf.Clamp(-0.25f * err, 0f, 1f);

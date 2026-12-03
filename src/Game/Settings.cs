@@ -9,6 +9,7 @@ public static class Settings
 
     // garage choices, applied to the player's car
     public static int Paint, Stripe, Rim;
+    public static float AiPace = 1f;  // 0.85 rookie, 0.95 pro, 1.0 ace
 
     public static void Load()
     {
@@ -18,6 +19,7 @@ public static class Settings
         Paint = (int)cfg.GetValue("car", "paint", 0);
         Stripe = (int)cfg.GetValue("car", "stripe", 0);
         Rim = (int)cfg.GetValue("car", "rim", 0);
+        AiPace = (float)cfg.GetValue("race", "ai_pace", 1f);
     }
 
     public static void Save()
@@ -27,6 +29,7 @@ public static class Settings
         cfg.SetValue("car", "paint", Paint);
         cfg.SetValue("car", "stripe", Stripe);
         cfg.SetValue("car", "rim", Rim);
+        cfg.SetValue("race", "ai_pace", AiPace);
         cfg.Save(File);
     }
 

@@ -80,9 +80,30 @@ public partial class Menu : CanvasLayer
         row.AddChild(Spin("Opponents", 0, 7, 3, v => _botsValue = (int)v));
         page.AddChild(row);
 
+        var paceRow = new HBoxContainer();
+        paceRow.AddThemeConstantOverride("separation", 8);
+        paceRow.AddChild(new Label { Text = "AI pace" });
+        _pace = new OptionButton { CustomMinimumSize = new Vector2(120, 34) };
+        _pace.AddItem("Rookie");
+        _pace.AddItem("Pro");
+        _pace.AddItem("Ace");
+        _pace.Selected = Settings.AiPace <= 0.88f ? 0 : Settings.AiPace <= 0.97f ? 1 : 2;
+        _pace.ItemSelected += i =>
+        {
+            Settings.AiPace = i switch { 0 => 0.85f, 1 => 0.95f, _ => 1f };
+            Settings.Save();
+        };
+        paceRow.AddChild(_pace);
+        page.AddChild(paceRow);
+
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 12);
-        buttons.AddChild(Btn("Start race", () => { Race.StartSingle(_botsValue, _lapsValue); Visible = false; }));
+        buttons.AddChild(Btn("Start race", () =>
+        {
+            Race.AiPace = Settings.AiPace;
+            Race.StartSingle(_botsValue, _lapsValue);
+            Visible = false;
+        }));
         buttons.AddChild(Btn("Practice", () => { Race.StartPractice(); Visible = false; }));
         page.AddChild(buttons);
 
@@ -251,6 +272,7 @@ public partial class Menu : CanvasLayer
     }
 
     OptionButton _q;
+    OptionButton _pace;
 
     // ---- helpers ----
     static Label Header(string text)
