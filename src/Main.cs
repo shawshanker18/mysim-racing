@@ -180,22 +180,26 @@ public partial class Main : Node3D
         _race.StartPractice();
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         Input.ActionPress("throttle", 1f);
-        for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        GD.Print($"drift shot: straight up to {_race.Local.ForwardSpeed * 3.6f:F0} km/h");
+        for (int i = 0; i < 240 * 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var car = _race.Local;
+        Vector3 arcStart = car.GlobalPosition;
+        GD.Print($"drift shot: straight up to {car.ForwardSpeed * 3.6f:F0} km/h");
         Input.ActionPress("steer_left");
-        for (int i = 0; i < 240 * 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        GD.Print($"drift shot: slide ended at {_race.Local.ForwardSpeed * 3.6f:F0} km/h");
+        for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         Input.ActionRelease("steer_left");
         Input.ActionRelease("throttle");
-        for (int i = 0; i < 240; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        var marks = _race.Local.GetNodeOrNull<SkidMarks>("SkidMarks");
-        GD.Print($"drift shot: marks written {marks?.Written ?? -1}, in tree {marks?.IsInsideTree() ?? false}, visible {marks?.Visible ?? false}");
+        for (int i = 0; i < 120; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"drift shot: slide ended at {car.ForwardSpeed * 3.6f:F0} km/h");
 
-        var car = _race.Local;
-        var cam = new Camera3D { Far = 12000, Fov = 65 };
+        var marks = car.GetNodeOrNull<SkidMarks>("SkidMarks");
+        GD.Print($"drift shot: marks {marks?.Written ?? -1}, first {marks?.FirstMark} last {marks?.LastMark} car {car.GlobalPosition}");
+
+        // straight down over the middle of the arc: a trail 100 m long will not fit in a chase shot
+        var mid = (arcStart + car.GlobalPosition) * 0.5f;
+        var cam = new Camera3D { Far = 12000, Fov = 70 };
         AddChild(cam);
-        cam.Position = car.GlobalPosition + new Vector3(-9f, 11f, 9f);
-        cam.LookAt(car.GlobalPosition, Vector3.Up);
+        cam.Position = mid + Vector3.Up * 42f;
+        cam.LookAt(mid, Vector3.Forward);
         cam.MakeCurrent();
         for (int f = 0; f < 16; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng($"{dir}/drift_marks.png");

@@ -14,6 +14,7 @@ public partial class SkidMarks : MeshInstance3D
     readonly bool[] _had = new bool[4];
 
     public int Written => _quads;
+    public Vector3 FirstMark, LastMark;
 
     public static SkidMarks For(Car car)
     {
@@ -63,7 +64,9 @@ public partial class SkidMarks : MeshInstance3D
             if (len < 0.015f) continue;
             if (len > 0.6f) { _last[i] = p; continue; }
 
-            if (_quads >= MaxQuads) { _mesh.ClearSurfaces(); _quads = 0; }
+            if (_quads >= MaxQuads) { _mesh.ClearSurfaces(); _quads = 0; FirstMark = p; }
+            if (_quads == 0) FirstMark = _last[i];
+            LastMark = p;
 
             Vector3 along = seg / len;
             Vector3 up = w.Normal.LengthSquared() > 0.1f ? w.Normal.Normalized() : Vector3.Up;
