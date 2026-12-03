@@ -7,6 +7,22 @@ public partial class TyreSmoke : Node3D
     Car _car;
     CpuParticles3D[] _puffs;
 
+    /// A soft round puff, built in code so smoke needs no asset: a radial falloff squared, which
+    /// keeps the quad invisible at the edges instead of showing a card.
+    static ImageTexture SoftPuff()
+    {
+        const int N = 32;
+        var img = Image.CreateEmpty(N, N, false, Image.Format.Rgba8);
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                float a = Mathf.Clamp(1f - Mathf.Sqrt(dx * dx + dy * dy), 0f, 1f);
+                img.SetPixel(x, y, new Color(1, 1, 1, a * a));
+            }
+        return ImageTexture.CreateFromImage(img);
+    }
+
     public static TyreSmoke For(Car car)
     {
         var smoke = new TyreSmoke { _car = car, Name = "TyreSmoke", TopLevel = true };
