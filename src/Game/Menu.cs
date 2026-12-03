@@ -18,6 +18,7 @@ public partial class Menu : CanvasLayer
     public override void _Ready()
     {
         Layer = 2;
+        ProcessMode = ProcessModeEnum.Always; // the front end has to work while the race is paused
         var root = new Control { AnchorRight = 1, AnchorBottom = 1 };
         AddChild(root);
         root.AddChild(new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), AnchorRight = 1, AnchorBottom = 1 });
@@ -56,7 +57,7 @@ public partial class Menu : CanvasLayer
         Net.Status += s => _status.Text = s;
         Net.PlayerJoined += _ => Refresh();
         Net.PlayerLeft += _ => Refresh();
-        Race.Started += () => Visible = false;
+        Race.Started += () => { Visible = false; GetTree().Paused = false; };
         Refresh();
     }
 
@@ -103,8 +104,9 @@ public partial class Menu : CanvasLayer
             Race.AiPace = Settings.AiPace;
             Race.StartSingle(_botsValue, _lapsValue);
             Visible = false;
+            GetTree().Paused = false;
         }));
-        buttons.AddChild(Btn("Practice", () => { Race.StartPractice(); Visible = false; }));
+        buttons.AddChild(Btn("Practice", () => { Race.StartPractice(); Visible = false; GetTree().Paused = false; }));
         page.AddChild(buttons);
 
         page.AddChild(Header("Controls"));
@@ -324,8 +326,17 @@ public partial class Menu : CanvasLayer
         }
     }
 
+    /// Esc pauses a race and opens the front end; behind the menu the world stops, so you never
+    /// come back to a car that has driven into a wall while you were reading the settings.
+    void Toggle()
+    {
+        Visible = !Visible;
+        GetTree().Paused = Visible && Race != null && (Race.State == global::Race.Phase.Racing || Race.State == global::Race.Phase.Countdown);
+        Refresh();
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { Visible = !Visible; Refresh(); }
+        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) Toggle();
     }
 }
