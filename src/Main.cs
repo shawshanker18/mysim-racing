@@ -55,10 +55,9 @@ public partial class Main : Node3D
         var menu = new Menu { Net = net, Race = _race };
         AddChild(menu);
         AddChild(new TouchControls());
-        var b = _track.Bounds();
-        float span = Mathf.Max(b.Size.X, b.Size.Z);
-        _cam.Position = b.GetCenter() + new Vector3(span * 0.22f, span * 0.16f, span * 0.32f);
-        _cam.LookAt(b.GetCenter(), Vector3.Up);
+        // a hero view down the grid: the menu sits over the start straight, not a plan view
+        _cam.Position = _track.PoseAt(-92, 9f).Origin + Vector3.Up * 7.5f;
+        _cam.LookAt(_track.PoseAt(-8, 0f).Origin + Vector3.Up * 2.2f, Vector3.Up);
 
         var menuArg = args.FirstOrDefault(a => a.StartsWith("--menu-shot="));
         if (menuArg != null) await MenuShot(menuArg["--menu-shot=".Length..], menu);
