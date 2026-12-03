@@ -48,6 +48,7 @@ public partial class CarVisual : Node3D
             if (_car.Wheels[i].Left) steer.Scale = new Vector3(-1, 1, 1); // rim face outward on both sides
             _steer[i] = steer;
         }
+        SkidMarks.For(_car);   // what the tyres leave behind outlives the frame
     }
 
     public override void _Process(double delta)

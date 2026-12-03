@@ -16,6 +16,8 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --shots=$PWD/shots
       - name: HUD shot
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --hud-shot=$PWD/shots
+      - name: Drift shot
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --drift-shot=$PWD/shots
       - name: Menu shot
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --menu-shot=$PWD/shots
       - uses: actions/upload-artifact@v4

@@ -53,6 +53,9 @@ public partial class Main : Node3D
         var hudArg = args.FirstOrDefault(a => a.StartsWith("--hud-shot="));
         if (hudArg != null) { await HudShot(hudArg["--hud-shot=".Length..]); return; }
 
+        var driftArg = args.FirstOrDefault(a => a.StartsWith("--drift-shot="));
+        if (driftArg != null) { await DriftShot(driftArg["--drift-shot=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
@@ -168,6 +171,32 @@ public partial class Main : Node3D
         FogLightColor = new Color(0.75f, 0.8f, 0.88f),
         FogSkyAffect = 0.1f,
     };
+
+    /// Burn a set of tyre marks, then look down at them: the only honest way to check that what the
+    /// physics calls a slide is what the road shows afterwards.
+    async System.Threading.Tasks.Task DriftShot(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        _race.StartPractice();
+        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Input.ActionPress("throttle", 1f);
+        Input.ActionPress("steer_left");
+        for (int i = 0; i < 240 * 7; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Input.ActionRelease("steer_left");
+        Input.ActionRelease("throttle");
+        for (int i = 0; i < 240; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+        var car = _race.Local;
+        var cam = new Camera3D { Far = 12000, Fov = 65 };
+        AddChild(cam);
+        cam.Position = car.GlobalPosition + new Vector3(-9f, 11f, 9f);
+        cam.LookAt(car.GlobalPosition, Vector3.Up);
+        cam.MakeCurrent();
+        for (int f = 0; f < 16; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/drift_marks.png");
+        GD.Print("drift shot");
+        GetTree().Quit();
+    }
 
     /// One frame of an actual session with the HUD up: the way to see the race readouts without
     /// a human at the wheel.
