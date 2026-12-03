@@ -180,11 +180,16 @@ public partial class Main : Node3D
         _race.StartPractice();
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         Input.ActionPress("throttle", 1f);
+        for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"drift shot: straight up to {_race.Local.ForwardSpeed * 3.6f:F0} km/h");
         Input.ActionPress("steer_left");
-        for (int i = 0; i < 240 * 7; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < 240 * 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"drift shot: slide ended at {_race.Local.ForwardSpeed * 3.6f:F0} km/h");
         Input.ActionRelease("steer_left");
         Input.ActionRelease("throttle");
         for (int i = 0; i < 240; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var marks = _race.Local.GetNodeOrNull<SkidMarks>("SkidMarks");
+        GD.Print($"drift shot: marks written {marks?.Written ?? -1}, in tree {marks?.Alive ?? false}, visible {marks?.Visible ?? false}");
 
         var car = _race.Local;
         var cam = new Camera3D { Far = 12000, Fov = 65 };

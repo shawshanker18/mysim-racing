@@ -8,6 +8,8 @@ public partial class SkidMarks : MultiMeshInstance3D
 
     Car _car;
     int _next;
+    public int Written => _next;
+    public bool Alive => IsInsideTree() && IsVisibleInTree();
     readonly Vector3[] _last = new Vector3[4];
     readonly bool[] _had = new bool[4];
 
@@ -29,6 +31,9 @@ public partial class SkidMarks : MultiMeshInstance3D
             },
         };
         var mm = marks.Multimesh;
+        // the instances move, so give the mesh a bounding box the whole circuit fits inside and
+        // never let a stale AABB cull a trail that is still on screen
+        mm.CustomAabb = new Aabb(new Vector3(-6000, -6000, -6000), new Vector3(12000, 12000, 12000));
         for (int i = 0; i < Max; i++)
         {
             mm.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero));
