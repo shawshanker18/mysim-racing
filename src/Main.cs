@@ -17,11 +17,11 @@ public partial class Main : Node3D
     public override async void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        PlayerController.SetupActions(); // idempotent: headless tests drive the same actions
         if (args.Contains("--test")) { AddChild(new PhysicsTests()); return; }
         var netTest = args.FirstOrDefault(a => a.StartsWith("--net-test="));
         if (netTest != null) { await NetTest(netTest["--net-test=".Length..]); return; }
 
-        PlayerController.SetupActions();
         Settings.Load();
         var env = Env();
         AddChild(new WorldEnvironment { Environment = env });
