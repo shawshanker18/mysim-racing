@@ -9,9 +9,9 @@ public sealed class TyreModel
 
     // thermal: slip power heats the carcass, airflow cools it. Grip peaks at 0.75 and falls away
     // when the tyre is cold or overheated.
-    public float HeatGain = 1.3e-4f;
-    public float CoolBase = 0.35f, CoolAir = 0.6f;
-    public float PeakTemp = 0.75f, ColdGrip = 0.90f, HotGrip = 0.86f, LimitTemp = 1.15f;
+    public float HeatGain = 4e-5f;
+    public float CoolBase = 0.5f, CoolAir = 0.6f;
+    public float PeakTemp = 0.80f, ColdGrip = 0.95f, HotGrip = 0.88f, LimitTemp = 1.15f;
 
     public float TempGrip(float t) => t < PeakTemp
         ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp(t / PeakTemp, 0f, 1f))
