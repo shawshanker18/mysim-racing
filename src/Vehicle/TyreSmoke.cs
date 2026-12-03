@@ -5,7 +5,7 @@ using Godot;
 public partial class TyreSmoke : Node3D
 {
     Car _car;
-    CPUParticles3D[] _puffs;
+    CpuParticles3D[] _puffs;
 
     public static TyreSmoke For(Car car)
     {
@@ -18,10 +18,10 @@ public partial class TyreSmoke : Node3D
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
             VertexColorUseAsAlbedo = true,
         };
-        smoke._puffs = new CPUParticles3D[4];
+        smoke._puffs = new CpuParticles3D[4];
         for (int i = 0; i < 4; i++)
         {
-            var p = new CPUParticles3D
+            var p = new CpuParticles3D
             {
                 Name = $"Puff{i}",
                 Mesh = new QuadMesh { Size = new Vector2(1.1f, 1.1f), Material = mat },
@@ -29,7 +29,7 @@ public partial class TyreSmoke : Node3D
                 Lifetime = 0.9,
                 LocalCoords = false,
                 Emitting = false,
-                EmissionShape = CPUParticles3D.EmissionShapeEnum.Sphere,
+                EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere,
                 EmissionSphereRadius = 0.16f,
                 Direction = Vector3.Up,
                 Spread = 55f,
