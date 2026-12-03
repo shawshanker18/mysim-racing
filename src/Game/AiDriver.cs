@@ -9,6 +9,7 @@ public partial class AiDriver : Node
 
     public Car Car;
     public TrackBuilder Track;
+    public Race Race;                     // traffic: cars this driver can see and must not hit
     public float Grip = PlanGrip;
     public float BrakeDecel = PlanDecel;
     public float SteerGrip = 1.25f;       // lateral g the steering may ask for
@@ -18,6 +19,7 @@ public partial class AiDriver : Node
     public float Pace = 1f;               // fraction of the planned speed this driver dares to use
     public float[] Profile;
     int _index;
+    float _dodge;                         // lateral bias to the open side of the car ahead
 
     public override void _Ready() => Profile = Track.Profile ?? SpeedProfile(Track, Grip, BrakeDecel);
 
@@ -51,7 +53,22 @@ public partial class AiDriver : Node
         // pure pursuit: the faster the car, the further ahead it aims, so it does not weave
         float look = Mathf.Max(9f, 0.55f * speed);
         int ahead = Track.Wrap(_index + Mathf.RoundToInt(look / 2f)); // 2 m per centreline point
-        Vector3 target = Track.Centre[ahead] + Track.Left[ahead] * Offset;
+        // traffic: ease off for a car directly ahead and pull to whichever side is open. Only
+        // react to cars that are actually moving, so a standing grid does not deadlock itself.
+        float gap = float.MaxValue, theirs = 0f, side = 0f;
+        if (Race != null)
+            foreach (var other in Race.All)
+            {
+                if (other == Car || !other.Ready) continue;
+                Vector3 local2 = Car.GlobalTransform.AffineInverse() * other.GlobalPosition;
+                float d = -local2.Z;                       // -Z is forward
+                if (d < 1f || d > 22f || Mathf.Abs(local2.X) > 2.6f) continue;
+                if (d >= gap) continue;
+                gap = d; theirs = Mathf.Abs(other.ForwardSpeed); side = Mathf.Sign(local2.X);
+            }
+        _dodge = Mathf.Lerp(_dodge, gap < 22f && theirs > 2f ? -side * 1.5f : 0f, 0.05f);
+
+        Vector3 target = Track.Centre[ahead] + Track.Left[ahead] * (Offset + _dodge);
         Vector3 local = Car.GlobalTransform.AffineInverse() * target;
         float alpha = Mathf.Atan2(local.X, -local.Z); // + = target to the right
         float steerAngle = Mathf.Atan(2f * Car.S.Wheelbase * Mathf.Sin(alpha) / look);
@@ -73,6 +90,7 @@ public partial class AiDriver : Node
         int window = Mathf.Max(1, Mathf.RoundToInt(0.35f * speed / 2f));
         float want = Profile[_index];
         for (int k = 1; k <= window; k++) want = Mathf.Min(want, Profile[Track.Wrap(_index + k)]);
+        if (gap < 18f && theirs > 2f) want = Mathf.Min(want, theirs + (gap - 8f) * 0.5f);
         want *= Pace;
         float err = want - speed;
         float throttle = Mathf.Clamp(0.12f + 0.5f * err, 0f, 1f);

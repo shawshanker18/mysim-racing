@@ -19,6 +19,8 @@ public partial class Race : Node3D
     public string Standings = "";
     public event Action Started;
     public Car Local { get; private set; }
+    /// Every car on the circuit, so a driver can see the traffic around it.
+    public IEnumerable<Car> All => _cars.GetChildren().OfType<Car>();
     public bool Ai;                       // local car driven by the AI (bots, tests, attract mode)
     AiDriver _ai;
 
@@ -103,7 +105,7 @@ public partial class Race : Node3D
         if (bot)
         {
             // a little spread across the road so the grid does not drive as one block
-            car.AddChild(new AiDriver { Car = car, Track = Track, Offset = ((slot % 3) - 1) * 1.1f, Pace = AiPace });
+            car.AddChild(new AiDriver { Car = car, Track = Track, Race = this, Offset = ((slot % 3) - 1) * 1.1f, Pace = AiPace });
             var botTimer = new LapTimer { Car = car, Track = Track, Name = "LapTimer" };
             car.AddChild(botTimer);
             _field.Add(new Entry { Car = car, Timer = botTimer, Bot = true, Name = $"Bot {slot}" });

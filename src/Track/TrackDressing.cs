@@ -506,7 +506,13 @@ public partial class TrackDressing : Node3D
     void City()
     {
         var b = Track.Bounds().Grow(650);
-        Color[] facades = { new(0.85f, 0.8f, 0.7f), new(0.75f, 0.76f, 0.78f), new(0.42f, 0.45f, 0.5f), new(0.92f, 0.9f, 0.86f), new(0.6f, 0.52f, 0.42f), new(0.2f, 0.25f, 0.3f), new(0.78f, 0.7f, 0.6f) };
+        // warm desert stone, concrete, teal glass, brick and dark steel: a city, not a white test rig
+        Color[] facades =
+        {
+            new(0.72f, 0.66f, 0.55f), new(0.62f, 0.63f, 0.65f), new(0.34f, 0.42f, 0.47f), new(0.80f, 0.76f, 0.68f),
+            new(0.52f, 0.40f, 0.31f), new(0.18f, 0.23f, 0.28f), new(0.66f, 0.56f, 0.46f), new(0.45f, 0.34f, 0.28f),
+            new(0.30f, 0.44f, 0.50f), new(0.58f, 0.60f, 0.58f),
+        };
         for (int tries = 0; tries < 4000 && _city.Count < 420 * Settings.Density; tries++)
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
@@ -525,12 +531,12 @@ public partial class TrackDressing : Node3D
     void Palms()
     {
         var b = Track.Bounds().Grow(220);
-        for (int tries = 0; tries < 6000 && _trunks.Count < 450 * Settings.Density; tries++)
+        for (int tries = 0; tries < 8000 && _trunks.Count < 700 * Settings.Density; tries++)
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
             float d = Track.DistToTrack(p);
             if (d < Track.WallOffset + 6 || d > 160 || !Free(p, 2.5f)) continue;
-            float s = _rng.RandfRange(0.8f, 1.3f);
+            float s = _rng.RandfRange(0.85f, 1.5f);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Rotated(Vector3.Right, _rng.RandfRange(-0.06f, 0.06f)) * Basis.FromScale(Vector3.One * s);
             _trunks.Add(new Transform3D(basis, p + Vector3.Up * 4.5f * s));
             Take(p, 2.5f);
