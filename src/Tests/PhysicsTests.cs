@@ -77,6 +77,9 @@ public partial class PhysicsTests : Node3D
         float maxV = 0;
         await Step(1200, () => maxV = Mathf.Max(maxV, _car.LinearVelocity.Length()));
         float drift = p0.DistanceTo(_car.GlobalPosition);
+        foreach (var w in _car.Wheels)
+            _report.Add($"  rest: {(w.Front ? "F" : "R")}{(w.Left ? "L" : "R")} travel {w.Travel * 1000:F1} mm ground {w.GroundDist * 1000:F1} load {w.Load:F0} contact {w.Contact} v {w.TravelVel * 1000:F1} mm/s");
+        _report.Add($"  rest: y {_car.GlobalPosition.Y * 1000:F1} mm |v| {_car.LinearVelocity.Length() * 1000:F1} mm/s vy {_car.LinearVelocity.Y * 1000:F2}");
         Check(drift < 0.02f, $"drift over 5 s {drift * 1000:F1} mm (< 20)");
         Check(maxV < 0.02f, $"max speed while parked {maxV:F4} m/s (< 0.02)");
         var s = _car.S;
