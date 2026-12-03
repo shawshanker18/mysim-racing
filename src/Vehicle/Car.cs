@@ -202,7 +202,7 @@ public partial class Car : RigidBody3D
             Vector3 heading = fwd.Rotated(up, w.Steer);
             Vector3 lng = (heading - n * heading.Dot(n)).Normalized();
             Vector3 lat = lng.Cross(n);
-            Vector3 vel = st.GetVelocityAtLocalPosition(xf.AffineInverse() * w.ContactPoint);
+            Vector3 vel = st.GetVelocityAtLocalPosition(w.ContactPoint - xf.Origin);
             float vx = vel.Dot(lng), vy = vel.Dot(lat);
             float r = S.WheelRadius;
 
