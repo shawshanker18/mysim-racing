@@ -19,8 +19,8 @@ public sealed class TyreModel
     public float ColdGrip = 0.90f, HotGrip = 0.86f;
 
     public float TempGrip(float t) => t < WarmTemp
-        ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp01((t - ColdTemp) / (WarmTemp - ColdTemp)))
-        : Mathf.Lerp(1f, HotGrip, Mathf.Clamp01((t - PeakTemp) / (LimitTemp - PeakTemp)));
+        ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp((t - ColdTemp) / (WarmTemp - ColdTemp), 0f, 1f))
+        : Mathf.Lerp(1f, HotGrip, Mathf.Clamp((t - PeakTemp) / (LimitTemp - PeakTemp), 0f, 1f));
     public float Fz0 = 3200f;        // nominal load, N
     public float LoadSens = 0.12f;   // grip lost per unit of extra relative load
     public float Bx = 12f, Cx = 1.65f, Ex = 0.3f;
