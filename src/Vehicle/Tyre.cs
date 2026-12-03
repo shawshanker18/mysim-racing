@@ -11,7 +11,9 @@ public sealed class TyreModel
     // when the tyre is cold or overheated.
     public float HeatGain = 4e-5f;
     public float CoolBase = 0.5f, CoolAir = 0.6f;
-    public float PeakTemp = 0.80f, ColdGrip = 0.95f, HotGrip = 0.88f, LimitTemp = 1.15f;
+    // cars leave the garage on warmers, so the useful range is warm .. overheated: grip is at its
+    // peak from a warm carcass and only falls once the tyre is cooked
+    public float PeakTemp = 0.65f, ColdGrip = 1.0f, HotGrip = 0.88f, LimitTemp = 1.15f;
 
     public float TempGrip(float t) => t < PeakTemp
         ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp(t / PeakTemp, 0f, 1f))
