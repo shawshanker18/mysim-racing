@@ -12,11 +12,12 @@ public partial class TyreSmoke : Node3D
         var smoke = new TyreSmoke { _car = car, Name = "TyreSmoke", TopLevel = true };
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.86f, 0.86f, 0.84f, 0.45f),
+            AlbedoColor = new Color(0.88f, 0.88f, 0.86f, 0.5f),
+            AlbedoTexture = SoftPuff(),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
-            VertexColorUseAsAlbedo = true,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
         smoke._puffs = new CpuParticles3D[4];
         for (int i = 0; i < 4; i++)
@@ -24,8 +25,8 @@ public partial class TyreSmoke : Node3D
             var p = new CpuParticles3D
             {
                 Name = $"Puff{i}",
-                Mesh = new QuadMesh { Size = new Vector2(1.1f, 1.1f), Material = mat },
-                Amount = 26,
+                Mesh = new QuadMesh { Size = new Vector2(1.4f, 1.4f), Material = mat },
+                Amount = 24,
                 Lifetime = 0.9,
                 LocalCoords = false,
                 Emitting = false,
@@ -38,8 +39,8 @@ public partial class TyreSmoke : Node3D
                 InitialVelocityMax = 2.4f,
                 AngularVelocityMin = -60f,
                 AngularVelocityMax = 60f,
-                ScaleAmountMin = 0.35f,
-                ScaleAmountMax = 0.9f,
+                ScaleAmountMin = 0.45f,
+                ScaleAmountMax = 1.15f,
                 DampingMin = 0.4f,
                 DampingMax = 1.2f,
             };
@@ -61,12 +62,7 @@ public partial class TyreSmoke : Node3D
             float slip = Mathf.Max(Mathf.Abs(w.Kappa) * 3f, Mathf.Abs(w.Alpha));
             bool hot = ground && slip > 0.30f;
             p.Emitting = hot;
-            if (hot)
-            {
-                p.GlobalPosition = w.ContactPoint + Vector3.Up * 0.06f;
-                p.Amount = (int)Mathf.Clamp(8f + slip * 40f, 8f, 34f);
-                p.Color = w.Grip < 0.8f ? new Color(0.72f, 0.66f, 0.5f, 0.4f) : new Color(0.88f, 0.88f, 0.86f, 0.42f);
-            }
+            if (hot) p.GlobalPosition = w.ContactPoint + Vector3.Up * 0.06f;
         }
     }
 }
