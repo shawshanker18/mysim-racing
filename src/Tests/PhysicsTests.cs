@@ -170,7 +170,7 @@ public partial class PhysicsTests : Node3D
         }
     }
 
-    /// A tyre has to heat up before it grips: hold a steady corner and watch the carcass warm.
+    /// A cornering tyre belongs in its working window: warm enough, not cooking, full grip.
     async Task WarmUp()
     {
         await Step(240);
@@ -182,9 +182,9 @@ public partial class PhysicsTests : Node3D
         });
         float warm = _car.Wheels[2].Temp;
         float grip = _car.S.Tyre.TempGrip(warm);
-        Check(warm > cold + 0.04f, $"tyres warm under cornering load ({cold:F2} -> {warm:F2})");
-        Check(warm < _car.S.Tyre.LimitTemp, $"tyres stay below the limit ({warm:F2} < {_car.S.Tyre.LimitTemp:F2})");
-        Check(grip > 0.9f, $"warm grip is at least 90% ({grip:F2})");
+        Check(warm > _car.S.Tyre.WarmTemp, $"tyres are up to temperature after a corner ({cold:F2} -> {warm:F2})");
+        Check(warm < _car.S.Tyre.PeakTemp, $"a corner does not cook them ({warm:F2} < {_car.S.Tyre.PeakTemp:F2})");
+        Check(grip > 0.99f, $"working-temperature grip is full ({grip:F2})");
     }
 
     async Task AiLap()

@@ -8,8 +8,10 @@ public sealed class TyreModel
     public float Relaxation = 0.35f; // metres of travel for lateral force to build
 
     // thermal: slip power heats the carcass, airflow cools it.
-    public float HeatGain = 2.8e-4f;   // temperature units per joule of slip power
-    public float HeatCap = 12f;        // carcass thermal inertia: a hard slide cooks it slowly
+    // Calibrated so that a steady 1.4 g corner settles at the bottom of the working window while a
+    // full slide keeps climbing until the carcass is cooked: heat is slip power, cooling is airflow.
+    public float HeatGain = 1.2e-4f;   // temperature units per joule of slip power
+    public float HeatCap = 16f;        // carcass thermal inertia: a hard slide cooks it slowly
     public float CoolBase = 0.5f, CoolAir = 0.6f;
     // A tyre has an optimum window, not an optimum point: grip is flat from WarmTemp to PeakTemp
     // and only falls once the carcass is colder than that or cooked past PeakTemp. Cars leave the
