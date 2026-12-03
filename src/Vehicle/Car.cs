@@ -19,6 +19,7 @@ public sealed class Wheel
     public float Load, Kappa, Alpha, Fx, Fy;
     public float Grip = 1f, Drag;   // from the surface under the tyre
     public float DriveTorque, BrakeTorque;
+    public float Temp = 0.35f;       // tyre carcass temperature, 0.35 cold .. 1.15 overheated
 }
 
 /// Ray-cast suspension car on a rigid body. Forces are applied in _IntegrateForces at the tyre contact points.
@@ -224,7 +225,7 @@ public partial class Car : RigidBody3D
             w.SpinAngle += omega * dt;
             w.Kappa = (omega * r - vx) / vk;
 
-            var f = S.Tyre.Force(w.Kappa, w.Alpha, w.Load) * w.Grip;
+            var f = S.Tyre.Force(w.Kappa, w.Alpha, w.Load) * w.Grip * S.Tyre.TempGrip(w.Temp);
             float m = w.Load / G; // share of mass this corner carries
             float slipVel = omega * r - vx;
             // never push past zero relative velocity in one step (keeps the car still at rest)
@@ -232,6 +233,12 @@ public partial class Car : RigidBody3D
             f.Y = Mathf.Clamp(f.Y, -0.5f * m * Mathf.Abs(vy) / dt, 0.5f * m * Mathf.Abs(vy) / dt);
             f.X -= (S.RollingResistance + w.Drag) * w.Load * Mathf.Clamp(vx, -1, 1);
             w.Fx = f.X; w.Fy = f.Y;
+
+            // slip power heats the tyre; airflow and rolling cool it
+            float slipPower = Mathf.Abs(f.X) * Mathf.Abs(slipVel) + Mathf.Abs(f.Y) * Mathf.Abs(vy);
+            float cool = (S.Tyre.CoolBase + S.Tyre.CoolAir * Mathf.Clamp(Mathf.Abs(vx) / 40f, 0f, 1f)) * (w.Temp - 0.35f);
+            float heat = slipPower * S.Tyre.HeatGain + 0.02f * Mathf.Clamp(Mathf.Abs(vx) / 30f, 0f, 1f);
+            w.Temp = Mathf.Clamp(w.Temp + (heat - cool) * dt, 0.35f, S.Tyre.LimitTemp);
 
             st.ApplyForce(lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
         }

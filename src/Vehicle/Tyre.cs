@@ -6,6 +6,16 @@ public sealed class TyreModel
 {
     public float Mu = 1.6f;          // peak friction at nominal load
     public float Relaxation = 0.35f; // metres of travel for lateral force to build
+
+    // thermal: slip power heats the carcass, airflow cools it. Grip peaks at 0.75 and falls away
+    // when the tyre is cold or overheated.
+    public float HeatGain = 1.3e-4f;
+    public float CoolBase = 0.35f, CoolAir = 0.6f;
+    public float PeakTemp = 0.75f, ColdGrip = 0.90f, HotGrip = 0.86f, LimitTemp = 1.15f;
+
+    public float TempGrip(float t) => t < PeakTemp
+        ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp(t / PeakTemp, 0f, 1f))
+        : Mathf.Lerp(1f, HotGrip, Mathf.Clamp((t - PeakTemp) / (LimitTemp - PeakTemp), 0f, 1f));
     public float Fz0 = 3200f;        // nominal load, N
     public float LoadSens = 0.12f;   // grip lost per unit of extra relative load
     public float Bx = 12f, Cx = 1.65f, Ex = 0.3f;

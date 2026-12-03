@@ -26,6 +26,7 @@ public partial class PhysicsTests : Node3D
         await Run("100-0 km/h braking", Braking);
         await Run("max lateral grip", Lateral);
         await Run("steady cornering balance", Cornering);
+        await Run("tyre warm-up", WarmUp);
         await Run("reverse", Reverse);
         await Run("power out of a bend at 100 km/h", PowerExit);
         await Run("AI lap of Yas Marina", AiLap);
@@ -166,6 +167,23 @@ public partial class PhysicsTests : Node3D
             });
             _report.Add($"  steer {s:F2} ({Mathf.RadToDeg(s * _car.S.MaxSteer):F1} deg at the wheel): {g / Mathf.Max(1, n):F2} g, yaw {yaw / Mathf.Max(1, n):F1} deg/s, v {Speed * 3.6f:F0} km/h");
         }
+    }
+
+    /// A tyre has to heat up before it grips: hold a steady corner and watch the carcass warm.
+    async Task WarmUp()
+    {
+        await Step(240);
+        float cold = _car.Wheels[2].Temp;
+        await Step(240 * 14, () =>
+        {
+            float err = 100 / 3.6f - _car.ForwardSpeed;
+            _car.In = new CarInput { Throttle = Mathf.Clamp(err * 0.4f, 0f, 0.3f), Brake = Mathf.Clamp(-err * 0.2f, 0f, 1f), Steer = 0.12f };
+        });
+        float warm = _car.Wheels[2].Temp;
+        float grip = _car.S.Tyre.TempGrip(warm);
+        Check(warm > cold + 0.04f, $"tyres warm under cornering load ({cold:F2} -> {warm:F2})");
+        Check(warm < _car.S.Tyre.LimitTemp, $"tyres stay below the limit ({warm:F2} < {_car.S.Tyre.LimitTemp:F2})");
+        Check(grip > 0.9f, $"warm grip is at least 90% ({grip:F2})");
     }
 
     async Task AiLap()
