@@ -7,17 +7,20 @@ public sealed class TyreModel
     public float Mu = 1.6f;          // peak friction at nominal load
     public float Relaxation = 0.35f; // metres of travel for lateral force to build
 
-    // thermal: slip power heats the carcass, airflow cools it. Grip peaks at 0.75 and falls away
-    // when the tyre is cold or overheated.
-    public float HeatGain = 4e-5f;
+    // thermal: slip power heats the carcass, airflow cools it.
+    public float HeatGain = 2.8e-4f;   // temperature units per joule of slip power
+    public float HeatCap = 12f;        // carcass thermal inertia: a hard slide cooks it slowly
     public float CoolBase = 0.5f, CoolAir = 0.6f;
-    // cars leave the garage on warmers, so the useful range is warm .. overheated: grip is at its
-    // peak from a warm carcass and only falls once the tyre is cooked
-    public float PeakTemp = 0.65f, ColdGrip = 1.0f, HotGrip = 0.88f, LimitTemp = 1.15f;
+    // A tyre has an optimum window, not an optimum point: grip is flat from WarmTemp to PeakTemp
+    // and only falls once the carcass is colder than that or cooked past PeakTemp. Cars leave the
+    // garage on warmers, so in practice only overheating is felt.
+    public float ColdTemp = 0.35f, WarmTemp = 0.60f;
+    public float PeakTemp = 0.95f, LimitTemp = 1.30f;
+    public float ColdGrip = 0.90f, HotGrip = 0.86f;
 
-    public float TempGrip(float t) => t < PeakTemp
-        ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp(t / PeakTemp, 0f, 1f))
-        : Mathf.Lerp(1f, HotGrip, Mathf.Clamp((t - PeakTemp) / (LimitTemp - PeakTemp), 0f, 1f));
+    public float TempGrip(float t) => t < WarmTemp
+        ? Mathf.Lerp(ColdGrip, 1f, Mathf.Clamp01((t - ColdTemp) / (WarmTemp - ColdTemp)))
+        : Mathf.Lerp(1f, HotGrip, Mathf.Clamp01((t - PeakTemp) / (LimitTemp - PeakTemp)));
     public float Fz0 = 3200f;        // nominal load, N
     public float LoadSens = 0.12f;   // grip lost per unit of extra relative load
     public float Bx = 12f, Cx = 1.65f, Ex = 0.3f;

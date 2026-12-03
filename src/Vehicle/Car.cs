@@ -19,7 +19,7 @@ public sealed class Wheel
     public float Load, Kappa, Alpha, Fx, Fy;
     public float Grip = 1f, Drag;   // from the surface under the tyre
     public float DriveTorque, BrakeTorque;
-    public float Temp = 0.70f;       // carcass temperature: 0.35 cold, 0.80 peak grip, 1.15 overheated.
+    public float Temp = 0.70f;       // carcass temperature: 0.35 cold, 0.60-0.95 optimum, 1.30 cooked.
                                      // cars leave the garage on tyre warmers, so they start near peak
 }
 
@@ -239,7 +239,7 @@ public partial class Car : RigidBody3D
             float slipPower = Mathf.Abs(f.X) * Mathf.Abs(slipVel) + Mathf.Abs(f.Y) * Mathf.Abs(vy);
             float cool = (S.Tyre.CoolBase + S.Tyre.CoolAir * Mathf.Clamp(Mathf.Abs(vx) / 40f, 0f, 1f)) * (w.Temp - 0.35f);
             float heat = slipPower * S.Tyre.HeatGain + 0.02f * Mathf.Clamp(Mathf.Abs(vx) / 30f, 0f, 1f);
-            w.Temp = Mathf.Clamp(w.Temp + (heat - cool) * dt, 0.35f, S.Tyre.LimitTemp);
+            w.Temp = Mathf.Clamp(w.Temp + (heat - cool) * dt / S.Tyre.HeatCap, 0.35f, S.Tyre.LimitTemp);
 
             st.ApplyForce(lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
         }
