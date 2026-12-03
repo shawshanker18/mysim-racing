@@ -189,7 +189,7 @@ public partial class Main : Node3D
         Input.ActionRelease("throttle");
         for (int i = 0; i < 240; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         var marks = _race.Local.GetNodeOrNull<SkidMarks>("SkidMarks");
-        GD.Print($"drift shot: marks written {marks?.Written ?? -1}, in tree {marks?.Alive ?? false}, visible {marks?.Visible ?? false}");
+        GD.Print($"drift shot: marks written {marks?.Written ?? -1}, in tree {marks?.IsInsideTree() ?? false}, visible {marks?.Visible ?? false}");
 
         var car = _race.Local;
         var cam = new Camera3D { Far = 12000, Fov = 65 };
