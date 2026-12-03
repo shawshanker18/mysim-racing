@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 /// Original GT-car body generated from profile curves: a lofted shell (superellipse sections
 /// with fender bulges and wheel-arch openings), a fastback glasshouse, aero parts and lights.
@@ -130,6 +131,13 @@ public static class CarBody
 
     /// Geometry is shared between cars: only the materials differ, so a full grid of AI cars
     /// costs one body build instead of one per car.
+    /// Shared carbon: the body's many small carbon parts are batched into one mesh per car,
+    /// because draw calls cost more than triangles here.
+    static readonly StandardMaterial3D Carbon = new() { AlbedoColor = new Color(0.03f, 0.03f, 0.035f), Roughness = 0.35f, Metallic = 0.3f };
+
+    sealed class Part { public Vector3 Size, Pos, Rot; }
+    static List<Part> _carbonParts;
+
     static MeshInstance3D Mesh(string key, Action<SurfaceTool> fill, Material m)
     {
         if (!Meshes.TryGetValue(key, out var mesh))
@@ -149,9 +157,39 @@ public static class CarBody
 
     static void Box(Node3D parent, Vector3 size, Vector3 pos, Material m, Vector3 rot = default)
     {
+        if (ReferenceEquals(m, Carbon))
+        {
+            (_carbonParts ??= new List<Part>()).Add(new Part { Size = size, Pos = pos, Rot = rot });
+            return;
+        }
         string key = $"{size.X:F2}x{size.Y:F2}x{size.Z:F2}";
         if (!Boxes.TryGetValue(key, out var mesh)) Boxes[key] = mesh = new BoxMesh { Size = size };
         parent.AddChild(new MeshInstance3D { Mesh = mesh, Position = pos, RotationDegrees = rot, MaterialOverride = m });
+    }
+
+    static void BoxInto(SurfaceTool st, Part p)
+    {
+        var xf = new Transform3D(Basis.FromEuler(p.Rot * Mathf.DegToRad(1f)), p.Pos);
+        var h = p.Size * 0.5f;
+        Vector3[] c =
+        {
+            new(-h.X, -h.Y, -h.Z), new(h.X, -h.Y, -h.Z), new(h.X, h.Y, -h.Z), new(-h.X, h.Y, -h.Z),
+            new(-h.X, -h.Y, h.Z), new(h.X, -h.Y, h.Z), new(h.X, h.Y, h.Z), new(-h.X, h.Y, h.Z),
+        };
+        int[] faces =
+        {
+            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3,
+            1, 2, 6, 1, 6, 5, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2,
+        };
+        foreach (int i in faces) { st.SetUV(Vector2.Zero); st.AddVertex(xf * c[i]); }
+    }
+
+    static void FlushCarbon(Node3D root)
+    {
+        if (_carbonParts == null || _carbonParts.Count == 0) return;
+        var parts = _carbonParts;
+        _carbonParts = null;
+        root.AddChild(Mesh("carbon_parts", st => { foreach (var p in parts) BoxInto(st, p); }, Carbon));
     }
 
     public static Node3D Build(Color paint) => Build(paint, new Color(0.95f, 0.95f, 0.95f));
@@ -159,7 +197,7 @@ public static class CarBody
     public static Node3D Build(Color paint, Color stripe)
     {
         var root = new Node3D { Name = "Body" };
-        var carbon = new StandardMaterial3D { AlbedoColor = new Color(0.03f, 0.03f, 0.035f), Roughness = 0.35f, Metallic = 0.3f };
+        var carbon = Carbon;
         var glass = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.06f, 0.07f), Roughness = 0.02f, Metallic = 0.55f, Clearcoat = 1f };
 
         root.AddChild(Mesh("shell", st => Loft(st, Point, Ring, Stations, 0, Mathf.Tau, 0, 1), Livery(paint, stripe)));
@@ -213,6 +251,7 @@ public static class CarBody
                 RotationDegrees = new Vector3(90, 0, 0),
                 MaterialOverride = carbon,
             });
+        FlushCarbon(root);
         return root;
     }
 
