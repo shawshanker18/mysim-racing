@@ -75,7 +75,17 @@ public partial class PhysicsTests : Node3D
         await Step(720);
         var p0 = _car.GlobalPosition;
         float maxV = 0;
-        await Step(1200, () => maxV = Mathf.Max(maxV, _car.LinearVelocity.Length()));
+        int mark = _steps;
+        await Step(1200, () =>
+        {
+            maxV = Mathf.Max(maxV, _car.LinearVelocity.Length());
+            if ((_steps - mark) % 240 == 0)
+            {
+                var v = _car.LinearVelocity;
+                var w2 = _car.Wheels[2];
+                _report.Add($"  creep t {(_steps - mark) / 240} s vx {v.X * 1000:F1} vy {v.Y * 1000:F1} vz {v.Z * 1000:F1} mm/s | wheel omega {w2.Omega:F3} kappa {w2.Kappa:F4} fx {w2.Fx:F1}");
+            }
+        });
         float drift = p0.DistanceTo(_car.GlobalPosition);
         foreach (var w in _car.Wheels)
             _report.Add($"  rest: {(w.Front ? "F" : "R")}{(w.Left ? "L" : "R")} travel {w.Travel * 1000:F1} mm ground {w.GroundDist * 1000:F1} load {w.Load:F0} contact {w.Contact} v {w.TravelVel * 1000:F1} mm/s");
