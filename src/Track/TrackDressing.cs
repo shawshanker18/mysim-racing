@@ -35,6 +35,7 @@ public partial class TrackDressing : Node3D
         Hoardings();
         CornerBoards();
         Lights();
+        Streets();
         City();
         Palms();
         Commit();
@@ -291,7 +292,12 @@ public partial class TrackDressing : Node3D
         var structure = Materials.Building();
         var seats = Materials.Flat(new Color(0.08f, 0.25f, 0.6f), 0.6f);
         var roof = Materials.Flat(new Color(0.93f, 0.94f, 0.96f), 0.3f, 0.6f);
-        Color[] shirts = { new(0.9f, 0.1f, 0.1f), new(0.95f, 0.95f, 0.95f), new(0.1f, 0.2f, 0.6f), new(0.1f, 0.1f, 0.1f), new(0.95f, 0.75f, 0.1f), new(0.2f, 0.55f, 0.3f), new(0.6f, 0.6f, 0.65f), new(0.95f, 0.5f, 0.6f) };
+        // muted, varied tones: a crowd reads as a mass of colour, not a grid of primaries
+        Color[] shirts =
+        {
+            new(0.62f, 0.14f, 0.13f), new(0.78f, 0.77f, 0.74f), new(0.14f, 0.21f, 0.42f), new(0.15f, 0.15f, 0.16f),
+            new(0.64f, 0.54f, 0.22f), new(0.20f, 0.36f, 0.24f), new(0.45f, 0.45f, 0.47f), new(0.58f, 0.36f, 0.40f),
+        };
         int built = 0;
         foreach (var (i, side, len0) in spots)
         {
@@ -316,7 +322,7 @@ public partial class TrackDressing : Node3D
                 for (float x = -len / 2 + 0.4f; x < len / 2 - 0.3f; x += 0.55f)
                     if (_rng.Randf() < 0.78f * Settings.Density)
                     {
-                        var shirt = shirts[_rng.RandiRange(0, shirts.Length - 1)];
+                        var shirt = shirts[_rng.RandiRange(0, shirts.Length - 1)].Darkened(_rng.RandfRange(0f, 0.3f));
                         shirt.A = _rng.Randf();
                         // quad faces +Z; turn it to face the track (-Z of the stand frame)
                         _crowd.Add((L(x, h + 0.5f, r * stepD + stepD * 0.45f).RotatedLocal(Vector3.Up, Mathf.Pi + _rng.RandfRange(-0.2f, 0.2f)), shirt));
@@ -461,6 +467,39 @@ public partial class TrackDressing : Node3D
             var head = new Transform3D(Basis.LookingAt(toTrack, Vector3.Up).Rotated(Basis.LookingAt(toTrack, Vector3.Up).X, -0.35f), p + Vector3.Up * 22.3f + toTrack * 0.6f);
             _heads.Add(head);
             Take(p, 2);
+        }
+    }
+
+    /// A street grid around the circuit. Roads stop short of the track so they never cut across
+    /// the run-off, which is what turns a scatter of boxes into a district with blocks in it.
+    void Streets()
+    {
+        var b = Track.Bounds().Grow(760);
+        var road = Batch(Materials.Flat(new Color(0.11f, 0.11f, 0.12f), 0.94f));
+        var pave = Batch(Materials.Flat(new Color(0.54f, 0.53f, 0.50f), 0.88f));
+        for (float x = b.Position.X; x <= b.End.X; x += 145f)
+            Lane(road, pave, new Vector3(x, 0, b.Position.Z), Vector3.Back, b.Size.Z);
+        for (float z = b.Position.Z; z <= b.End.Z; z += 145f)
+            Lane(road, pave, new Vector3(b.Position.X, 0, z), Vector3.Right, b.Size.X);
+    }
+
+    void Lane(SurfaceTool road, SurfaceTool pave, Vector3 start, Vector3 dir, float length)
+    {
+        const float Step = 6f, RoadW = 10f, WalkW = 3.4f, Clear = 95f;
+        var side = new Vector3(-dir.Z, 0, dir.X);
+        for (float t = 0; t < length; t += Step)
+        {
+            var p0 = start + dir * t;
+            var p1 = p0 + dir * Step;
+            if (Track.DistToTrack(p0) < Clear || Track.DistToTrack(p1) < Clear) continue;
+            Vector3 A = p0 + Vector3.Up * 0.03f, B = p1 + Vector3.Up * 0.03f;
+            TrackBuilder.Quad(road, A - side * RoadW / 2, B - side * RoadW / 2, B + side * RoadW / 2, A + side * RoadW / 2, Vector3.Up);
+            foreach (int e in new[] { -1, 1 })
+            {
+                Vector3 o = side * (e * (RoadW / 2 + WalkW / 2));
+                Vector3 a2 = A + o + Vector3.Up * 0.02f, b2 = B + o + Vector3.Up * 0.02f;
+                TrackBuilder.Quad(pave, a2 - side * WalkW / 2, b2 - side * WalkW / 2, b2 + side * WalkW / 2, a2 + side * WalkW / 2, Vector3.Up);
+            }
         }
     }
 
