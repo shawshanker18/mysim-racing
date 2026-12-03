@@ -75,21 +75,9 @@ public partial class PhysicsTests : Node3D
         await Step(720);
         var p0 = _car.GlobalPosition;
         float maxV = 0;
-        int mark = _steps;
-        await Step(1200, () =>
-        {
-            maxV = Mathf.Max(maxV, _car.LinearVelocity.Length());
-            if ((_steps - mark) % 240 == 0)
-            {
-                var v = _car.LinearVelocity;
-                var w2 = _car.Wheels[2];
-                _report.Add($"  creep t {(_steps - mark) / 240} s vx {v.X * 1000:F1} vy {v.Y * 1000:F1} vz {v.Z * 1000:F1} mm/s | wheel omega {w2.Omega:F3} kappa {w2.Kappa:F4} fx {w2.Fx:F1}");
-            }
-        });
+        await Step(1200, () => maxV = Mathf.Max(maxV, _car.LinearVelocity.Length()));
         float drift = p0.DistanceTo(_car.GlobalPosition);
-        foreach (var w in _car.Wheels)
-            _report.Add($"  rest: {(w.Front ? "F" : "R")}{(w.Left ? "L" : "R")} travel {w.Travel * 1000:F1} mm ground {w.GroundDist * 1000:F1} load {w.Load:F0} contact {w.Contact} v {w.TravelVel * 1000:F1} mm/s");
-        _report.Add($"  rest: y {_car.GlobalPosition.Y * 1000:F1} mm |v| {_car.LinearVelocity.Length() * 1000:F1} mm/s vy {_car.LinearVelocity.Y * 1000:F2}");
+        _report.Add($"  rest: body y {_car.GlobalPosition.Y * 1000:F1} mm, wheel travel {_car.Wheels[0].Travel * 1000:F1} mm, load {_car.Wheels[0].Load:F0} N");
         Check(drift < 0.02f, $"drift over 5 s {drift * 1000:F1} mm (< 20)");
         Check(maxV < 0.02f, $"max speed while parked {maxV:F4} m/s (< 0.02)");
         var s = _car.S;
@@ -130,7 +118,8 @@ public partial class PhysicsTests : Node3D
         while (Speed > 0.1f && n++ < 240 * 10) await Step(1, () => _car.In = new CarInput { Brake = 1 });
         float dist = p0.DistanceTo(_car.GlobalPosition);
         Check(dist > 24 && dist < 45, $"100-0 km/h in {dist:F1} m (24-45)");
-        Check(Mathf.Abs(Heading - h0) < 3, $"heading change under braking {Heading - h0:F2} deg (< 3)");
+        float turned = Mathf.RadToDeg(Mathf.AngleDifference(Mathf.DegToRad(h0), Mathf.DegToRad(Heading)));
+        Check(Mathf.Abs(turned) < 3, $"heading change under braking {turned:F2} deg (< 3)");
     }
 
     async Task Lateral()
