@@ -128,23 +128,36 @@ public partial class TrackDressing : Node3D
         return ImageTexture.CreateFromImage(img);
     }
 
+    /// Eleven fronds, each two folded halves that taper to a point and hang under their own
+    /// weight: a folded blade catches light the way a flat ribbon cannot.
     Mesh PalmCrown()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        for (int f = 0; f < 9; f++)
+        var hub = new Vector3(0, 4.5f, 0);
+        const int Fronds = 11, Seg = 5;
+        for (int f = 0; f < Fronds; f++)
         {
-            float yaw = f * Mathf.Tau / 9;
+            float yaw = f * Mathf.Tau / Fronds + (f % 2) * 0.07f;
             var dir = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
             var side = new Vector3(-dir.Z, 0, dir.X);
-            Vector3 prev = new(0, 4.5f, 0);
-            for (int s = 1; s <= 4; s++)
+            float len = f % 3 == 0 ? 3.7f : 3.0f;
+            float droop = f % 2 == 0 ? 2.5f : 2.0f;
+            Vector3 Rib(float t) => hub + dir * (len * t) + Vector3.Up * (1.15f * t - droop * t * t);
+            float Width(float t) => 0.60f * Mathf.Sin(Mathf.Min(t * Mathf.Pi * 0.95f, Mathf.Pi * 0.95f) + 0.10f);
+            for (int s = 0; s < Seg; s++)
             {
-                float t = s / 4f;
-                Vector3 p = new Vector3(0, 4.5f, 0) + dir * (3.2f * t) + Vector3.Up * (0.8f * t - 2.2f * t * t);
-                float w0 = 0.55f * Mathf.Sin((s - 1) / 4f * Mathf.Pi + 0.3f), w1 = 0.55f * Mathf.Sin(t * Mathf.Pi + 0.3f);
-                TrackBuilder.Quad(st, prev - side * w0, prev + side * w0, p + side * w1, p - side * w1, Vector3.Up);
-                prev = p;
+                float t0 = s / (float)Seg, t1 = (s + 1) / (float)Seg;
+                var r0 = Rib(t0); var r1 = Rib(t1);
+                float w0 = Width(t0), w1 = Width(t1);
+                // the rib rides proud of the edges, so each half folds down away from it
+                foreach (int e in new[] { -1, 1 })
+                {
+                    var e0 = r0 + side * (e * w0) - Vector3.Up * (0.16f + 0.22f * w0);
+                    var e1 = r1 + side * (e * w1) - Vector3.Up * (0.16f + 0.22f * w1);
+                    var n = (Vector3.Up - side * (e * 0.45f)).Normalized();
+                    TrackBuilder.Quad(st, r0, r1, e1, e0, n);
+                }
             }
         }
         st.GenerateNormals();

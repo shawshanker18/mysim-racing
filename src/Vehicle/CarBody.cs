@@ -238,16 +238,17 @@ public static class CarBody
             BoxInto(st, new Part { Size = new Vector3(1.16f, 0.10f, 0.26f), Pos = new Vector3(0, 0.31f, -0.44f), Rot = new Vector3(-12, 0, 0) });
             BoxInto(st, new Part { Size = new Vector3(0.52f, 0.10f, 0.44f), Pos = new Vector3(0, 0.16f, 0.30f) });               // cushion
             BoxInto(st, new Part { Size = new Vector3(0.50f, 0.52f, 0.10f), Pos = new Vector3(0, 0.40f, 0.60f), Rot = new Vector3(14, 0, 0) }); // backrest
-            BoxInto(st, new Part { Size = new Vector3(0.14f, 0.26f, 0.10f), Pos = new Vector3(0, 0.62f, 0.62f), Rot = new Vector3(14, 0, 0) });  // headrest
-            BoxInto(st, new Part { Size = new Vector3(1.02f, 0.06f, 0.10f), Pos = new Vector3(0, 0.46f, 0.86f) });                // roll hoop
+            BoxInto(st, new Part { Size = new Vector3(0.14f, 0.26f, 0.10f), Pos = new Vector3(0, 0.60f, 0.62f), Rot = new Vector3(14, 0, 0) });  // headrest
+            BoxInto(st, new Part { Size = new Vector3(0.62f, 0.05f, 0.08f), Pos = new Vector3(0, 0.44f, 0.80f) });                // roll hoop
         }, cabin));
         root.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.15f, BottomRadius = 0.15f, Height = 0.028f, RadialSegments = 24 },
             Position = new Vector3(0, 0.33f, -0.30f), RotationDegrees = new Vector3(-62, 0, 0), MaterialOverride = carbon,
         });
-        var trim = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.64f, 0.68f), Metallic = 0.9f, Roughness = 0.25f };
-        root.AddChild(Mesh("trim", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => Mathf.Abs(Mathf.Sin(u) - 0.93f) < 0.035f), trim));
+        // a thin dark surround, not a chrome hoop: through clear glass a bright band reads as a bar
+        var trim = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.17f, 0.19f), Metallic = 0.5f, Roughness = 0.45f };
+        root.AddChild(Mesh("trim", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => Mathf.Abs(Mathf.Sin(u) - 0.93f) < 0.018f), trim));
 
         // aero
         // the splitter follows the nose in five short chords instead of one flat plank
