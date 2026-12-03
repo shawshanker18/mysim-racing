@@ -157,10 +157,10 @@ public partial class Menu : CanvasLayer
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.07f, 0.08f, 0.1f),
+            BackgroundColor = new Color(0.015f, 0.017f, 0.022f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color(0.5f, 0.55f, 0.62f),
-            AmbientLightEnergy = 1.1f,
+            AmbientLightEnergy = 0.55f,
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
             GlowEnabled = true,
@@ -180,7 +180,7 @@ public partial class Menu : CanvasLayer
         {
             Mesh = new PlaneMesh { Size = new Vector2(40, 40) },
             Position = new Vector3(0, 0, 0),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.11f, 0.13f), Roughness = 0.85f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.055f, 0.065f), Roughness = 0.7f, Metallic = 0.1f },
         });
 
         _spun = new Node3D { Position = Vector3.Up * 0.34f };
