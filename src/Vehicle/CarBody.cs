@@ -184,6 +184,25 @@ public static class CarBody
         foreach (int i in faces) { st.SetUV(Vector2.Zero); st.AddVertex(xf * c[i]); }
     }
 
+    /// Lenses and light bars share one mesh per colour, so detailing the lights costs no draws.
+    sealed class Glow { public Color Colour; public float Energy; public readonly List<Part> Parts = new(); }
+    static Dictionary<string, Glow> _glows;
+
+    static void AddGlow(string key, Color c, float energy, Part p)
+    {
+        _glows ??= new Dictionary<string, Glow>();
+        if (!_glows.TryGetValue(key, out var glow)) _glows[key] = glow = new Glow { Colour = c, Energy = energy };
+        glow.Parts.Add(p);
+    }
+
+    static void FlushGlows(Node3D root)
+    {
+        if (_glows == null) return;
+        foreach (var (key, g) in _glows)
+            root.AddChild(Mesh("glow_" + key, st => { foreach (var p in g.Parts) BoxInto(st, p); }, Materials.Glow(g.Colour, g.Energy)));
+        _glows = null;
+    }
+
     static void FlushCarbon(Node3D root)
     {
         if (_carbonParts == null || _carbonParts.Count == 0) return;
@@ -198,7 +217,12 @@ public static class CarBody
     {
         var root = new Node3D { Name = "Body" };
         var carbon = Carbon;
-        var glass = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.06f, 0.07f), Roughness = 0.02f, Metallic = 0.55f, Clearcoat = 1f };
+        // glass is a tinted film over a cockpit you can actually see, not a black hole
+        var glass = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.10f, 0.13f, 0.16f, 0.62f), Roughness = 0.05f, Metallic = 0.1f,
+            Clearcoat = 1f, ClearcoatRoughness = 0.02f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        };
 
         root.AddChild(Mesh("shell", st => Loft(st, Point, Ring, Stations, 0, Mathf.Tau, 0, 1), Livery(paint, stripe)));
         root.AddChild(Mesh("caps", st => { Cap(st, 0, true); Cap(st, 1, false); }, carbon)); // nose intake and rear panel
@@ -206,11 +230,33 @@ public static class CarBody
         Func<float, bool> roofBand = u => Mathf.Sin(u) > 0.93f;
         root.AddChild(Mesh("cabin", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => !roofBand(u)), glass));
         root.AddChild(Mesh("roof", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0.06f, 0.92f, roofBand), Livery(paint, stripe)));
+        // cockpit: tub, dash, seat and wheel, dark enough to read as an interior through the film
+        var cabin = new StandardMaterial3D { AlbedoColor = new Color(0.07f, 0.07f, 0.08f), Roughness = 0.85f };
+        root.AddChild(Mesh("cockpit", st =>
+        {
+            BoxInto(st, new Part { Size = new Vector3(1.06f, 0.34f, 1.55f), Pos = new Vector3(0, 0.10f, 0.42f) });
+            BoxInto(st, new Part { Size = new Vector3(1.16f, 0.10f, 0.26f), Pos = new Vector3(0, 0.31f, -0.44f), Rot = new Vector3(-12, 0, 0) });
+            BoxInto(st, new Part { Size = new Vector3(0.52f, 0.10f, 0.44f), Pos = new Vector3(0, 0.16f, 0.30f) });               // cushion
+            BoxInto(st, new Part { Size = new Vector3(0.50f, 0.52f, 0.10f), Pos = new Vector3(0, 0.40f, 0.60f), Rot = new Vector3(14, 0, 0) }); // backrest
+            BoxInto(st, new Part { Size = new Vector3(0.14f, 0.26f, 0.10f), Pos = new Vector3(0, 0.62f, 0.62f), Rot = new Vector3(14, 0, 0) });  // headrest
+            BoxInto(st, new Part { Size = new Vector3(1.02f, 0.06f, 0.10f), Pos = new Vector3(0, 0.46f, 0.86f) });                // roll hoop
+        }, cabin));
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.15f, BottomRadius = 0.15f, Height = 0.028f, RadialSegments = 24 },
+            Position = new Vector3(0, 0.33f, -0.30f), RotationDegrees = new Vector3(-62, 0, 0), MaterialOverride = carbon,
+        });
         var trim = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.64f, 0.68f), Metallic = 0.9f, Roughness = 0.25f };
         root.AddChild(Mesh("trim", st => Loft(st, Cabin, 44, 48, 0, Mathf.Pi, 0, 1, u => Mathf.Abs(Mathf.Sin(u) - 0.93f) < 0.035f), trim));
 
         // aero
-        Box(root, new Vector3(1.9f, 0.025f, 0.32f), new Vector3(0, -0.245f, -2.3f), carbon);                 // splitter
+        // the splitter follows the nose in five short chords instead of one flat plank
+        for (int k = -2; k <= 2; k++)
+        {
+            float u = k * 0.38f;
+            Box(root, new Vector3(0.42f, 0.022f, 0.34f - Mathf.Abs(k) * 0.05f), new Vector3(u, -0.243f + Mathf.Abs(k) * 0.016f, -2.28f + Mathf.Abs(k) * 0.035f),
+                carbon, new Vector3(0, k * 5f, 0));
+        }
         Box(root, new Vector3(1.5f, 0.12f, 0.1f), new Vector3(0, -0.14f, -2.36f), carbon);                    // intake
         Box(root, new Vector3(1.6f, 0.05f, 0.55f), new Vector3(0, -0.22f, 2.05f), carbon, new Vector3(-9, 0, 0)); // diffuser
         for (int f = -2; f <= 2; f++) Box(root, new Vector3(0.02f, 0.14f, 0.5f), new Vector3(f * 0.3f, -0.19f, 2.05f), carbon);
@@ -222,8 +268,13 @@ public static class CarBody
             Box(root, new Vector3(0.035f, 0.22f, 0.10f), new Vector3(s * 0.40f, 0.55f, 2.02f), carbon, new Vector3(10, 0, 0)); // pylon
             Box(root, new Vector3(0.14f, 0.08f, 0.1f), new Vector3(s * 0.83f, 0.44f, -0.62f), carbon);         // mirror
             Box(root, new Vector3(0.12f, 0.02f, 0.02f), new Vector3(s * 0.75f, 0.42f, -0.6f), carbon);
-            Box(root, new Vector3(0.36f, 0.06f, 0.06f), new Vector3(s * 0.55f, 0.02f, -2.33f), Materials.Glow(new Color(0.95f, 0.97f, 1f), 2f), new Vector3(0, s * 12, 0)); // headlights
-            Box(root, new Vector3(0.42f, 0.05f, 0.04f), new Vector3(s * 0.55f, 0.2f, 2.26f), Materials.Glow(new Color(0.9f, 0.05f, 0.02f), 1.2f)); // tail lights
+            // headlight: a dark bezel with two lenses and a daytime strip sitting inside it
+            Box(root, new Vector3(0.44f, 0.11f, 0.07f), new Vector3(s * 0.55f, 0.02f, -2.30f), carbon, new Vector3(0, s * 12, 0));
+            AddGlow("lens", new Color(0.96f, 0.98f, 1f), 2.2f, new Part { Size = new Vector3(0.17f, 0.055f, 0.03f), Pos = new Vector3(s * 0.47f, 0.015f, -2.345f), Rot = new Vector3(0, s * 12, 0) });
+            AddGlow("lens", new Color(0.96f, 0.98f, 1f), 2.2f, new Part { Size = new Vector3(0.10f, 0.045f, 0.03f), Pos = new Vector3(s * 0.67f, 0.02f, -2.325f), Rot = new Vector3(0, s * 12, 0) });
+            AddGlow("lens", new Color(0.72f, 0.86f, 1f), 2.8f, new Part { Size = new Vector3(0.34f, 0.012f, 0.026f), Pos = new Vector3(s * 0.55f, 0.072f, -2.335f), Rot = new Vector3(0, s * 12, 0) });
+            Box(root, new Vector3(0.44f, 0.14f, 0.05f), new Vector3(s * 0.55f, 0.20f, 2.24f), carbon);          // tail bezel
+            AddGlow("tail", new Color(0.92f, 0.06f, 0.03f), 1.4f, new Part { Size = new Vector3(0.40f, 0.045f, 0.03f), Pos = new Vector3(s * 0.55f, 0.20f, 2.265f) });
             Box(root, new Vector3(0.02f, 0.05f, 0.14f), new Vector3(s * 0.60f, 0.72f, 2.16f), carbon);           // wing gurney
         }
         // body detail: skirts, intakes, vents, ducts and the small hardware that makes a car read as a car
@@ -239,7 +290,7 @@ public static class CarBody
             Box(root, new Vector3(0.025f, 0.09f, 0.20f), new Vector3(sd * 0.80f, -0.13f, -2.00f), carbon, new Vector3(0, 0, sd * 16)); // canard
             Box(root, new Vector3(0.05f, 0.08f, 0.12f), new Vector3(sd * 0.74f, -0.16f, -1.26f), carbon);                       // brake duct
                     }
-        Box(root, new Vector3(1.05f, 0.018f, 0.015f), new Vector3(0, 0.30f, 2.265f), Materials.Glow(new Color(0.9f, 0.06f, 0.03f), 1.1f)); // light bar
+        AddGlow("tail", new Color(0.92f, 0.06f, 0.03f), 1.4f, new Part { Size = new Vector3(1.02f, 0.016f, 0.015f), Pos = new Vector3(0, 0.30f, 2.265f) }); // light bar
         Box(root, new Vector3(0.05f, 0.05f, 0.08f), new Vector3(0.62f, 0.14f, 2.24f), carbon);                                   // tow hook
         Box(root, new Vector3(0.02f, 0.014f, 0.36f), new Vector3(-0.40f, 0.66f, -0.62f), carbon, new Vector3(0, 20, 0));        // wiper
         Box(root, new Vector3(0.05f, 0.05f, 0.20f), new Vector3(0, 0.695f, 1.05f), carbon);                                     // shark fin
@@ -252,6 +303,7 @@ public static class CarBody
                 MaterialOverride = carbon,
             });
         FlushCarbon(root);
+        FlushGlows(root);
         return root;
     }
 
