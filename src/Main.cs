@@ -50,6 +50,9 @@ public partial class Main : Node3D
         var carArg = args.FirstOrDefault(a => a.StartsWith("--car-shots="));
         if (carArg != null) { hud.Visible = false; _race.StartPractice(); await CarShots(carArg["--car-shots=".Length..]); return; }
 
+        var hudArg = args.FirstOrDefault(a => a.StartsWith("--hud-shot="));
+        if (hudArg != null) { await HudShot(hudArg["--hud-shot=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
@@ -165,6 +168,28 @@ public partial class Main : Node3D
         FogLightColor = new Color(0.75f, 0.8f, 0.88f),
         FogSkyAffect = 0.1f,
     };
+
+    /// One frame of an actual session with the HUD up: the way to see the race readouts without
+    /// a human at the wheel.
+    async System.Threading.Tasks.Task HudShot(string dir)
+    {
+        _race.StartPractice();
+        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Input.ActionPress("throttle", 0.85f);
+        for (int i = 0; i < 240 * 5; i++)
+        {
+            if (i == 60) Input.ActionPress("steer_right");
+            if (i == 150) Input.ActionRelease("steer_right");
+            if (i == 190) Input.ActionPress("steer_left");
+            if (i == 240) Input.ActionRelease("steer_left");
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        Input.ActionRelease("throttle");
+        for (int f = 0; f < 12; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/hud_race.png");
+        GD.Print("hud shot");
+        GetTree().Quit();
+    }
 
     async System.Threading.Tasks.Task Shots(string dir)
     {
