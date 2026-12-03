@@ -277,15 +277,27 @@ public static class CarBody
         // rim lip and an open face: the gaps between the spokes show the dark disc behind,
         // which is what makes a wheel read as a wheel instead of a solid silver plate
         var dish = new System.Collections.Generic.List<Vector2> { new(rIn * 1.01f, hw * 0.78f), new(rIn * 0.92f, hw * 0.54f), new(rIn * 0.58f, hw * 0.38f) };
-        spin.AddChild(Mesh($"dish{width:F2}", st => Lathe(st, dish, 36), rimMat));
-        spin.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = rIn * 0.19f, BottomRadius = rIn * 0.21f, Height = 0.05f, RadialSegments = 18 }, MaterialOverride = discMat, RotationDegrees = new Vector3(0, 0, 90), Position = new Vector3(hw * 0.34f, 0, 0) });
-        for (int k = 0; k < 5; k++)
+        // one mesh for the whole rim: dish, hub and five spokes are the same material, so they cost
+        // a single draw instead of seven and the wheel stays a four-instance object
+        spin.AddChild(Mesh($"rim{width:F2}", st =>
         {
-            var spoke = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, rIn * 1.02f, 0.085f) }, MaterialOverride = rimMat };
-            spoke.Position = new Vector3(hw * 0.4f, 0, 0) + new Vector3(0, Mathf.Cos(k * Mathf.Tau / 5), Mathf.Sin(k * Mathf.Tau / 5)) * rIn * 0.48f;
-            spoke.Rotation = new Vector3(k * Mathf.Tau / 5, 0, 0);
-            spin.AddChild(spoke);
-        }
+            Lathe(st, dish, 36);
+            float hubX = hw * 0.34f, hubR = rIn * 0.20f, hubH = 0.025f;
+            Lathe(st, new System.Collections.Generic.List<Vector2>
+            {
+                new(0f, hubX + hubH), new(hubR, hubX + hubH), new(hubR, hubX - hubH), new(0f, hubX - hubH),
+            }, 18);
+            for (int k = 0; k < 5; k++)
+            {
+                float a = k * Mathf.Tau / 5;
+                BoxInto(st, new Part
+                {
+                    Size = new Vector3(0.045f, rIn * 1.02f, 0.085f),
+                    Pos = new Vector3(hw * 0.4f, Mathf.Cos(a) * rIn * 0.48f, Mathf.Sin(a) * rIn * 0.48f),
+                    Rot = new Vector3(Mathf.RadToDeg(a), 0, 0),
+                });
+            }
+        }, rimMat));
         spin.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = rIn * 0.88f, BottomRadius = rIn * 0.88f, Height = 0.03f, RadialSegments = 28 }, MaterialOverride = discMat, RotationDegrees = new Vector3(0, 0, 90), Position = new Vector3(-hw * 0.2f, 0, 0) });
         steerPart.AddChild(spin);
         // caliper does not spin
