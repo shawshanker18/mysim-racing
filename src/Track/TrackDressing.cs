@@ -13,7 +13,7 @@ public partial class TrackDressing : Node3D
     readonly Dictionary<Material, SurfaceTool> _batches = new();
     readonly List<(Vector2 c, float r)> _taken = new();
     readonly List<Transform3D> _posts = new(), _poles = new(), _heads = new(), _trunks = new();
-    readonly List<(Transform3D, Color)> _tyres = new(), _crowd = new(), _city = new();
+    readonly List<(Transform3D, Color)> _tyres = new(), _crowd = new(), _city = new(), _scrub = new(), _rocks = new();
     int _side; // side of the main straight the stands are on (+1 left / -1 right)
 
     static readonly (string name, Color bg, Color fg)[] Brands =
@@ -38,6 +38,7 @@ public partial class TrackDressing : Node3D
         Streets();
         City();
         Palms();
+        Desert();
         Commit();
     }
 
@@ -85,6 +86,11 @@ public partial class TrackDressing : Node3D
         Instances(new BoxMesh { Size = Vector3.One }, city, null, _city, 0);
         Instances(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.26f, Height = 9f, RadialSegments = 8 }, Materials.Flat(new Color(0.45f, 0.36f, 0.26f), 0.9f), _trunks, null, 1500);
         Instances(PalmCrown(), new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.42f, 0.14f), Roughness = 0.8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }, _trunks, null, 1500);
+        // scrub and stone: the two things that stop a desert reading as a bare plane
+        Instances(new SphereMesh { Radius = 1f, Height = 1.4f, RadialSegments = 7, Rings = 4 },
+            VertexColored(0.95f), null, _scrub, 900);
+        Instances(new SphereMesh { Radius = 1f, Height = 1.1f, RadialSegments = 5, Rings = 3 },
+            VertexColored(0.9f), null, _rocks, 900);
     }
 
     static StandardMaterial3D VertexColored(float rough) => new() { VertexColorUseAsAlbedo = true, Roughness = rough };
@@ -525,6 +531,39 @@ public partial class TrackDressing : Node3D
             col.A = h > 45 ? _rng.RandfRange(0.34f, 1f) : _rng.RandfRange(0f, 1f); // towers lean to glass
             _city.Add((new Transform3D(basis, p + Vector3.Up * h / 2), col));
             Take(p, Mathf.Max(w, dpt) * 0.6f);
+        }
+    }
+
+    /// Bushes and stones: sparse near the racing surface, thicker in the open desert. They carry no
+    /// collision, so a car that runs wide goes through them the way it would through brush.
+    void Desert()
+    {
+        var b = Track.Bounds().Grow(500);
+        for (int tries = 0; tries < 9000 && _scrub.Count < 1400 * Settings.Density; tries++)
+        {
+            var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
+            float d = Track.DistToTrack(p);
+            if (d < Track.WallOffset + 4f || !Free(p, 1.6f)) continue;
+            // keep the grass verge readable: thick growth only once the sand takes over
+            if (d < 55f && _rng.Randf() < 0.65f) continue;
+            float s = _rng.RandfRange(0.55f, 1.7f);
+            var basis = new Basis(Vector3.Up, _rng.RandfRange(0f, Mathf.Tau))
+                * Basis.FromScale(new Vector3(s * _rng.RandfRange(0.8f, 1.5f), s * _rng.RandfRange(0.3f, 0.7f), s * _rng.RandfRange(0.8f, 1.5f)));
+            float dry = Mathf.Clamp((d - 45f) / 220f + _rng.RandfRange(-0.2f, 0.2f), 0f, 1f);
+            var col = new Color(0.16f, 0.24f, 0.11f).Lerp(new Color(0.44f, 0.38f, 0.22f), dry);
+            _scrub.Add((new Transform3D(basis, p + Vector3.Up * s * 0.35f), col));
+            Take(p, 1.2f);
+        }
+        for (int tries = 0; tries < 4000 && _rocks.Count < 700 * Settings.Density; tries++)
+        {
+            var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
+            if (Track.DistToTrack(p) < Track.WallOffset + 3f || !Free(p, 2.2f)) continue;
+            float s = _rng.RandfRange(0.35f, 2.1f);
+            var basis = new Basis(Vector3.Up, _rng.RandfRange(0f, Mathf.Tau))
+                * Basis.FromScale(new Vector3(s * _rng.RandfRange(0.8f, 1.6f), s * _rng.RandfRange(0.4f, 0.9f), s * _rng.RandfRange(0.8f, 1.6f)));
+            float g = _rng.RandfRange(0.34f, 0.56f);
+            _rocks.Add((new Transform3D(basis, p + Vector3.Up * s * 0.25f), new Color(g, g * 0.93f, g * 0.82f)));
+            Take(p, 1.6f);
         }
     }
 
