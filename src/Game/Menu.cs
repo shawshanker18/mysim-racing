@@ -23,7 +23,7 @@ public partial class Menu : CanvasLayer
         AddChild(root);
         root.AddChild(new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), AnchorRight = 1, AnchorBottom = 1 });
 
-        _panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = -520, OffsetRight = 520, OffsetTop = -330, OffsetBottom = 330 };
+        _panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = -520, OffsetRight = 520, OffsetTop = -380, OffsetBottom = 380 };
         _panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(0.055f, 0.065f, 0.085f, 0.97f),
