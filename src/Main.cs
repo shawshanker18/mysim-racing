@@ -59,6 +59,9 @@ public partial class Main : Node3D
         var dustArg = args.FirstOrDefault(a => a.StartsWith("--dust-shot="));
         if (dustArg != null) { await DustShot(dustArg["--dust-shot=".Length..]); return; }
 
+        var brakeArg = args.FirstOrDefault(a => a.StartsWith("--brake-shot="));
+        if (brakeArg != null) { await BrakeShot(brakeArg["--brake-shot=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
@@ -231,6 +234,44 @@ public partial class Main : Node3D
         Input.ActionRelease("throttle");
         GD.Print("dust shot");
         GetTree().Quit();
+    }
+
+    /// A hard stop from speed, then a look at the front wheel from the outside: the check that the
+    /// discs really light up, and that the camera sees it the way a spectator would.
+    async System.Threading.Tasks.Task BrakeShot(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        _race.StartPractice();
+        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var car = _race.Local;
+        Input.ActionPress("throttle", 1f);
+        int n = 0;
+        while (car.ForwardSpeed < 200 / 3.6f && n++ < 240 * 40) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"brake shot: {car.ForwardSpeed * 3.6f:F0} km/h, discs {Cold(car):F2}");
+        Input.ActionRelease("throttle");
+        Input.ActionPress("brake", 1f);
+        for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"brake shot: {car.ForwardSpeed * 3.6f:F0} km/h on the brakes, discs {Cold(car):F2}");
+
+        // stand outside the front-left wheel the way a photographer would, low and close
+        Vector3 hub = car.ToGlobal(car.Wheels[0].Mount);
+        var cam = new Camera3D { Far = 12000, Fov = 58 };
+        AddChild(cam);
+        cam.GlobalPosition = hub - car.GlobalBasis.X * 1.5f + Vector3.Up * 0.42f + car.GlobalBasis.Z * 0.35f;
+        cam.LookAt(hub, Vector3.Up);
+        cam.MakeCurrent();
+        for (int f = 0; f < 16; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/brake_glow.png");
+        Input.ActionRelease("brake");
+        GD.Print("brake shot");
+        GetTree().Quit();
+    }
+
+    static float Cold(Car car)
+    {
+        float m = 0f;
+        foreach (var w in car.Wheels) m = Mathf.Max(m, w.BrakeTemp);
+        return m;
     }
 
     /// One frame of an actual session with the HUD up: the way to see the race readouts without

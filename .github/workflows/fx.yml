@@ -16,5 +16,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --drift-shot=$PWD/fx
       - name: Dust shot
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --dust-shot=$PWD/fx
+      - name: Brake shot
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --brake-shot=$PWD/fx
       - uses: actions/upload-artifact@v4
         with: { name: fx, path: fx/ }

@@ -24,6 +24,7 @@ public partial class PhysicsTests : Node3D
         await Run("at rest", AtRest);
         await Run("0-100 km/h and top speed", Accel);
         await Run("100-0 km/h braking", Braking);
+        await Run("disc temperature under braking", Discs);
         await Run("max lateral grip", Lateral);
         await Run("steady cornering balance", Cornering);
         await Run("tyre warm-up", WarmUp);
@@ -122,6 +123,34 @@ public partial class PhysicsTests : Node3D
         Check(dist > 24 && dist < 45, $"100-0 km/h in {dist:F1} m (24-45)");
         float turned = Mathf.RadToDeg(Mathf.AngleDifference(Mathf.DegToRad(h0), Mathf.DegToRad(Heading)));
         Check(Mathf.Abs(turned) < 3, $"heading change under braking {turned:F2} deg (< 3)");
+    }
+
+    /// Brake glow is cosmetic, but its input is not: discs must heat with braking power and shed
+    /// that heat in the airflow. If this drifts, the glow starts lying about what the car is doing.
+    async Task Discs()
+    {
+        await Step(240);
+        int n = 0;
+        while (Speed < 200 / 3.6f && n++ < 240 * 40) await Step(1, () => _car.In = new CarInput { Throttle = 1 });
+        float cold = HotDisc;
+        Check(cold < 0.20f, $"discs still cold after a run-up: {cold:F2} (< 0.20)");
+        n = 0;
+        while (Speed > 60 / 3.6f && n++ < 240 * 10) await Step(1, () => _car.In = new CarInput { Brake = 1 });
+        float hot = HotDisc;
+        Check(hot > 0.55f, $"discs hot enough to glow after a 200 km/h stop: {hot:F2} (> 0.55)");
+        Check(hot <= 3f, $"discs inside the model's limit: {hot:F2} (<= 3)");
+        for (int i = 0; i < 240 * 10; i++) await Step(1, () => _car.In = new CarInput { Throttle = 0.4f });
+        Check(HotDisc < hot - 0.15f, $"discs shed heat in the airflow: {hot:F2} -> {HotDisc:F2}");
+    }
+
+    float HotDisc
+    {
+        get
+        {
+            float m = 0f;
+            foreach (var w in _car.Wheels) m = Mathf.Max(m, w.BrakeTemp);
+            return m;
+        }
     }
 
     async Task Lateral()
