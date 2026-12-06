@@ -69,7 +69,10 @@ public partial class Hud : CanvasLayer
             for (int i = 0; i < 4; i++)
             {
                 float temp = Car.Wheels[i].Temp;
-                _tyres[i].Text = $"{Corners[i]} {Mathf.Lerp(40, 145, (temp - 0.35f) / 0.95f):F0}°";
+                float wear = Car.Wheels[i].Wear;
+                // tread only shows once it is worth knowing about, so a fresh set keeps the HUD quiet
+                string tread = wear < 0.9f ? $" {wear * 100:F0}%" : "";
+                _tyres[i].Text = $"{Corners[i]} {Mathf.Lerp(40, 145, (temp - 0.35f) / 0.95f):F0}°{tread}";
                 _tyres[i].AddThemeColorOverride("font_color", temp > 1.15f ? new Color(1f, 0.22f, 0.15f)
                     : temp > t.PeakTemp ? new Color(1f, 0.72f, 0.2f)
                     : temp < t.WarmTemp ? new Color(0.55f, 0.78f, 1f)

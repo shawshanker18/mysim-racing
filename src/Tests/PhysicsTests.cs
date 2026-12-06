@@ -25,6 +25,7 @@ public partial class PhysicsTests : Node3D
         await Run("0-100 km/h and top speed", Accel);
         await Run("100-0 km/h braking", Braking);
         await Run("disc temperature under braking", Discs);
+        await Run("tyre wear over a stint", Wear);
         await Run("max lateral grip", Lateral);
         await Run("steady cornering balance", Cornering);
         await Run("tyre warm-up", WarmUp);
@@ -151,6 +152,25 @@ public partial class PhysicsTests : Node3D
             foreach (var w in _car.Wheels) m = Mathf.Max(m, w.BrakeTemp);
             return m;
         }
+    }
+
+    /// A stint has to leave something behind: sliding scrubs tread, a straight run barely does, and
+    /// a worn tyre grips less than a new one.
+    async Task Wear()
+    {
+        await Step(240);
+        int n = 0;
+        while (Speed < 100 / 3.6f && n++ < 240 * 20) await Step(1, () => _car.In = new CarInput { Throttle = 1 });
+        float fresh = _car.Wheels[2].Wear;
+        Check(fresh > 0.98f, $"tread survives a straight-line run-up: {fresh:F3} (> 0.98)");
+        float newGrip = _car.S.Tyre.WearGrip(fresh);
+
+        await Step(240 * 20, () => _car.In = new CarInput { Throttle = 1, Steer = 0.9f }); // light the rears up
+        float worn = _car.Wheels[2].Wear;
+        Check(worn < fresh - 0.02f, $"sliding scrubs tread: {fresh:F3} -> {worn:F3} (> 0.02 lost)");
+        Check(_car.S.Tyre.WearGrip(worn) < newGrip - 0.005f,
+            $"a worn tyre grips less: {newGrip:F3} -> {_car.S.Tyre.WearGrip(worn):F3}");
+        _report.Add($"  wear after 20 s of power oversteer: {worn * 100:F0}% left, grip x{_car.S.Tyre.WearGrip(worn):F3}");
     }
 
     async Task Lateral()

@@ -21,6 +21,7 @@ public sealed class Wheel
     public float DriveTorque, BrakeTorque;
     public float Temp = 0.70f;       // carcass temperature: 0.35 cold, 0.60-0.95 optimum, 1.30 cooked.
                                      // cars leave the garage on tyre warmers, so they start near peak
+    public float Wear = 1f;          // tread left: 1 new, 0 a slick. Falls with slip power.
     public float BrakeTemp = 0.05f;  // disc temperature in working units: 0.05 cold, 1.0 hot
                                      // enough to glow. Cosmetic for now, but it comes from real
                                      // braking power, so it lights up where a driver expects.
@@ -219,8 +220,9 @@ public partial class Car : RigidBody3D
             float vk = Mathf.Max(Mathf.Abs(vx), 3f);
             // implicit (linearised backward Euler) wheel spin: stable at any speed
             float k0 = (w.Omega * r - vx) / vk;
-            float fx0 = w.Grip * S.Tyre.Force(k0, w.Alpha, w.Load).X;
-            float dFdk = (w.Grip * S.Tyre.Force(k0 + 1e-3f, w.Alpha, w.Load).X - fx0) / 1e-3f;
+            float gripNow = w.Grip * S.Tyre.TempGrip(w.Temp) * S.Tyre.WearGrip(w.Wear);
+            float fx0 = gripNow * S.Tyre.Force(k0, w.Alpha, w.Load).X;
+            float dFdk = (gripNow * S.Tyre.Force(k0 + 1e-3f, w.Alpha, w.Load).X - fx0) / 1e-3f;
             float iEff = S.WheelInertia + dt * r * Mathf.Max(0, dFdk) * r / vk;
             float omega = w.Omega + dt * (w.DriveTorque - r * fx0) / iEff;
             float brakeStep = dt * w.BrakeTorque / iEff;
@@ -229,7 +231,7 @@ public partial class Car : RigidBody3D
             w.SpinAngle += omega * dt;
             w.Kappa = (omega * r - vx) / vk;
 
-            var f = S.Tyre.Force(w.Kappa, w.Alpha, w.Load) * w.Grip * S.Tyre.TempGrip(w.Temp);
+            var f = S.Tyre.Force(w.Kappa, w.Alpha, w.Load) * gripNow;
             float m = w.Load / G; // share of mass this corner carries
             float slipVel = omega * r - vx;
             // never push past zero relative velocity in one step (keeps the car still at rest)
@@ -243,6 +245,9 @@ public partial class Car : RigidBody3D
             float cool = (S.Tyre.CoolBase + S.Tyre.CoolAir * Mathf.Clamp(Mathf.Abs(vx) / 40f, 0f, 1f)) * (w.Temp - 0.35f);
             float heat = slipPower * S.Tyre.HeatGain + 0.02f * Mathf.Clamp(Mathf.Abs(vx) / 30f, 0f, 1f);
             w.Temp = Mathf.Clamp(w.Temp + (heat - cool) * dt / S.Tyre.HeatCap, 0.35f, S.Tyre.LimitTemp);
+            // abrasion follows the same slip power that heats the carcass, and a hot tyre grinds
+            // away faster than a cold one
+            w.Wear = Mathf.Clamp(w.Wear - slipPower * S.Tyre.WearRate * dt * (0.5f + w.Temp), 0.05f, 1f);
 
             st.ApplyForce(lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
         }
@@ -283,7 +288,7 @@ public partial class Car : RigidBody3D
     {
         GlobalTransform = at;
         LinearVelocity = AngularVelocity = Vector3.Zero;
-        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; w.Travel = S.RestLength; w.TravelVel = 0; w.Temp = 0.70f; }
+        if (Wheels != null) foreach (var w in Wheels) { w.Omega = 0; w.Compression = w.PrevCompression = 0; w.Alpha = w.Kappa = 0; w.Steer = 0; w.Travel = S.RestLength; w.TravelVel = 0; w.Temp = 0.70f; w.Wear = 1f; w.BrakeTemp = 0.05f; }
         Gear = 1;
     }
 }
