@@ -62,6 +62,9 @@ public partial class Main : Node3D
         var brakeArg = args.FirstOrDefault(a => a.StartsWith("--brake-shot="));
         if (brakeArg != null) { await BrakeShot(brakeArg["--brake-shot=".Length..]); return; }
 
+        var aerialArg = args.FirstOrDefault(a => a.StartsWith("--aerial-shot="));
+        if (aerialArg != null) { await AerialShot(aerialArg["--aerial-shot=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
@@ -279,6 +282,33 @@ public partial class Main : Node3D
         float m = 0f;
         foreach (var w in car.Wheels) m = Mathf.Max(m, w.BrakeTemp);
         return m;
+    }
+
+    /// The dressing at both scales: a plan view of the whole site, and a low look across the run-off
+    /// where the scrub and the sand meet the circuit.
+    async System.Threading.Tasks.Task AerialShot(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        var cam = new Camera3D { Far = 12000, Fov = 60 };
+        AddChild(cam);
+        await ToSignal(GetTree().CreateTimer(4), Timer.SignalName.Timeout); // props settle, textures build
+        var b = _track.Bounds();
+        float size = Mathf.Max(b.Size.X, b.Size.Z);
+        var shots = new (string, Vector3, Vector3)[]
+        {
+            ("aerial_overview", b.GetCenter() + new Vector3(0, size * 0.75f, size * 0.55f), b.GetCenter()),
+            ("aerial_low", P(-120, 34, 6f), P(-60, 20, 1f)),
+        };
+        foreach (var (name, pos, at) in shots)
+        {
+            cam.Position = pos;
+            cam.LookAt(at, Vector3.Up);
+            cam.MakeCurrent();
+            for (int f = 0; f < 12; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+            GD.Print($"shot {name}");
+        }
+        GetTree().Quit();
     }
 
     /// One frame of an actual session with the HUD up: the way to see the race readouts without
