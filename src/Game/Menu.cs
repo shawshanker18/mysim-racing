@@ -157,8 +157,12 @@ public partial class Menu : CanvasLayer
         choices.AddChild(Text("Applied to your car the next time a session starts.", 0.6f));
 
         RefreshGarage();
-        page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
-        return page;
+        // the tab is shorter than the page once the setup sliders are in it, so scroll rather than
+        // hiding the bottom of the setup behind the panel edge
+        var scroll = new ScrollContainer { Name = "Garage", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        page.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(page);
+        return scroll;
     }
 
     void BuildPreviewStage()
@@ -228,7 +232,9 @@ public partial class Menu : CanvasLayer
         var name = Text(label, 0.7f);
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         head.AddChild(name);
-        var value = Text("", 0.7f);
+        // no wrapping: a value label that wraps turns "60% front" into a vertical ribbon
+        var value = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.Off, HorizontalAlignment = HorizontalAlignment.Right };
+        value.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.7f));
         head.AddChild(value);
         box.AddChild(head);
         var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = get(), CustomMinimumSize = new Vector2(0, 14) };
