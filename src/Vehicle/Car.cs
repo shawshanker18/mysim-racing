@@ -252,8 +252,11 @@ public partial class Car : RigidBody3D
         foreach (var w in Wheels)
         {
             float discPower = Mathf.Abs(w.BrakeTorque * w.Omega);
-            float ramAir = 0.6f + 0.05f * Mathf.Abs(w.Omega * S.WheelRadius);
-            w.BrakeTemp = Mathf.Clamp(w.BrakeTemp + dt * (discPower / 90000f - (w.BrakeTemp - 0.05f) * ramAir), 0.05f, 3f);
+            // heat in and ram air out are scaled together: the equilibrium is the disc's real
+            // working temperature, the smaller pair just makes it take a few seconds to get there,
+            // so a glow fades over a slow-down lap instead of snapping off at the pit entry
+            float ramAir = 0.36f + 0.03f * Mathf.Abs(w.Omega * S.WheelRadius);
+            w.BrakeTemp = Mathf.Clamp(w.BrakeTemp + dt * (discPower / 150000f - (w.BrakeTemp - 0.05f) * ramAir), 0.05f, 3f);
         }
 
         // limited-slip differential: move the two driven wheels toward each other's speed, capped
