@@ -224,8 +224,15 @@ public partial class Main : Node3D
         _race.StartPractice();
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         var car = _race.Local;
-        car.Place(_track.PoseAt(60, 0.9f, 18f));
-        for (int i = 0; i < 40; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // the road is wide and the verge is not: walk outward until the wheel under the car
+        // reports a loose surface, so the shot is honestly off the track and not on the apron
+        foreach (float offset in new[] { 18f, 30f, 42f, 56f })
+        {
+            car.Place(_track.PoseAt(60, 0.9f, offset));
+            for (int i = 0; i < 40; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            GD.Print($"dust shot: {offset} m out, grip {car.Wheels[2].Grip:F2} y {car.GlobalPosition.Y:F1}");
+            if (car.Wheels[2].Grip < 0.8f) break;
+        }
         Input.ActionPress("throttle", 0.7f);
         for (int i = 0; i < 240 * 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         GD.Print($"dust shot: {car.ForwardSpeed * 3.6f:F0} km/h grip {car.Wheels[2].Grip:F2} ground {car.Wheels[2].HasGround}");

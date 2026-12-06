@@ -25,7 +25,7 @@ public sealed class TyreModel
         : Mathf.Lerp(1f, HotGrip, Mathf.Clamp((t - PeakTemp) / (LimitTemp - PeakTemp), 0f, 1f));
     // wear: 1 is a new set, 0 is a slick. Grip holds up until most of the tread has gone, then
     // falls away, which is what makes the last third of a stint feel different from the first.
-    public float WearRate = 8e-8f;   // tread lost per joule of slip power
+    public float WearRate = 1.5e-7f;  // tread lost per joule of slip power
     public float WearGrip(float w) => 0.82f + 0.18f * Mathf.Sqrt(Mathf.Clamp(w, 0f, 1f));
 
     public float Fz0 = 3200f;        // nominal load, N
