@@ -31,12 +31,15 @@ void fragment() {
 		vec2 s2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * wpos.xz / 37.0;
 		grass = texture(grass_tex, p).rgb * mix(0.8, 1.15, var);
 		// warm desert tint; two scales blended so the scan never visibly repeats
-		sand = mix(texture(sand_tex, s).rgb, texture(sand_tex, s2).rgb, 0.5) * vec3(0.88, 0.77, 0.60) * mix(0.86, 1.08, var);
+		sand = mix(texture(sand_tex, s).rgb, texture(sand_tex, s2).rgb, 0.5) * vec3(0.74, 0.64, 0.48) * mix(0.86, 1.08, var);
+		// past a few hundred metres the tiling starts to shimmer at grazing angles from the air,
+		// so hand over to one flat sand tone exactly where the detail stops being visible
+		sand = mix(sand, vec3(0.60, 0.51, 0.38), smoothstep(260.0, 850.0, d));
 		gn = texture(grass_n, p).rgb;
 		sn = texture(sand_n, s).rgb;
 	} else {
 		grass = vec3(0.2, 0.32, 0.1) * mix(0.75, 1.2, var);
-		sand = vec3(0.66, 0.55, 0.39) * mix(0.88, 1.06, var);
+		sand = vec3(0.56, 0.47, 0.33) * mix(0.88, 1.06, var);
 		gn = vec3(0.5, 0.5, 1.0);
 		sn = vec3(0.5, 0.5, 1.0);
 	}

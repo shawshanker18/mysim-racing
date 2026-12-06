@@ -49,7 +49,7 @@ void fragment() {
 	pilaster *= wall ? step(3.2, wpos.y) : 0.0;
 
 	float lit = step(0.72, hash21(floor(vec2(along / BAY_W, wpos.y / FLOOR_H))));
-	vec3 glass = mix(vec3(0.05, 0.08, 0.11), vec3(0.14, 0.18, 0.22), lit);
+	vec3 glass = mix(vec3(0.035, 0.055, 0.075), vec3(0.10, 0.13, 0.16), lit);
 
 	// grime and weathering, low frequency so it survives minification
 	vec3 facade = col * (0.94 + 0.12 * hash21(floor(vec2(along * 0.22, wpos.y * 0.22))));
@@ -63,12 +63,13 @@ void fragment() {
 	vec3 roofCol = mix(col * 0.42, vec3(0.24, 0.24, 0.25), 0.5);
 	albedo = mix(albedo, roofCol, roof ? 1.0 : 0.0);
 
-	float rough = mix(0.86, 0.05, win);
+	float rough = mix(0.86, 0.12, win);
 	rough = mix(rough, 0.08, shop);
 	rough = mix(rough, 0.72, fascia);
 	rough = mix(rough, 0.96, roof ? 1.0 : 0.0);
 
-	float metal = mix(0.0, 0.75, win);
+	// glass has to tint the sky, not mirror it: a full metallic facade turns the city white from above
+	float metal = mix(0.0, 0.45, win);
 	metal = mix(metal, 0.6, shop);
 	metal = mix(metal, 0.0, roof ? 1.0 : 0.0);
 
