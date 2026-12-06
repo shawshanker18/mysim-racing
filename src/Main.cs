@@ -256,11 +256,13 @@ public partial class Main : Node3D
         var car = _race.Local;
         Input.ActionPress("throttle", 1f);
         int n = 0;
-        while (car.ForwardSpeed < 200 / 3.6f && n++ < 240 * 40) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // software rendering renders every physics frame, so a run-up is expensive: this reaches a
+        // speed that still loads the brakes hard in a fraction of the frames
+        while (car.ForwardSpeed < 165 / 3.6f && n++ < 240 * 12) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         GD.Print($"brake shot: {car.ForwardSpeed * 3.6f:F0} km/h, discs {Cold(car):F2}");
         Input.ActionRelease("throttle");
         Input.ActionPress("brake", 1f);
-        for (int i = 0; i < 240 * 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < 240 * 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         GD.Print($"brake shot: {car.ForwardSpeed * 3.6f:F0} km/h on the brakes, discs {Cold(car):F2}");
 
         // stand outside the front-left wheel the way a photographer would, low and close
