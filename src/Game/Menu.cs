@@ -129,8 +129,8 @@ public partial class Menu : CanvasLayer
         split.AddThemeConstantOverride("separation", 18);
         page.AddChild(split);
 
-        _preview = new SubViewport { Size = new Vector2I(520, 300), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var frame = new SubViewportContainer { Stretch = true, CustomMinimumSize = new Vector2(520, 300) };
+        _preview = new SubViewport { Size = new Vector2I(440, 250), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        var frame = new SubViewportContainer { Stretch = true, CustomMinimumSize = new Vector2(440, 250) };
         frame.AddChild(_preview);
         split.AddChild(frame);
         BuildPreviewStage();
