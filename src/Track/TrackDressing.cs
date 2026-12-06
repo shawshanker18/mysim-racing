@@ -543,7 +543,7 @@ public partial class TrackDressing : Node3D
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
             float d = Track.DistToTrack(p);
-            if (d < Track.WallOffset + 4f || !Free(p, 1.6f)) continue;
+            if (d < Track.WallOffset + 4f || OnStreet(p, b) || !Free(p, 1.6f)) continue;
             // keep the grass verge readable: thick growth only once the sand takes over
             if (d < 55f && _rng.Randf() < 0.65f) continue;
             float s = _rng.RandfRange(0.55f, 1.7f);
@@ -557,7 +557,7 @@ public partial class TrackDressing : Node3D
         for (int tries = 0; tries < 4000 && _rocks.Count < 700 * Settings.Density; tries++)
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
-            if (Track.DistToTrack(p) < Track.WallOffset + 3f || !Free(p, 2.2f)) continue;
+            if (Track.DistToTrack(p) < Track.WallOffset + 3f || OnStreet(p, b) || !Free(p, 2.2f)) continue;
             float s = _rng.RandfRange(0.35f, 2.1f);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0f, Mathf.Tau))
                 * Basis.FromScale(new Vector3(s * _rng.RandfRange(0.8f, 1.6f), s * _rng.RandfRange(0.4f, 0.9f), s * _rng.RandfRange(0.8f, 1.6f)));
@@ -565,6 +565,16 @@ public partial class TrackDressing : Node3D
             _rocks.Add((new Transform3D(basis, p + Vector3.Up * s * 0.25f), new Color(g, g * 0.93f, g * 0.82f)));
             Take(p, 1.6f);
         }
+    }
+
+    /// The city grid is laid out from the same bounds the scatter uses, so a point is on a street
+    /// when it is close to one of those lines. Nothing grows in the middle of a road.
+    static bool OnStreet(Vector3 p, Aabb b)
+    {
+        const float Pitch = 145f, Half = 9f;
+        float dx = Mathf.Abs(Mathf.PosMod(p.X - b.Position.X + Pitch / 2f, Pitch) - Pitch / 2f);
+        float dz = Mathf.Abs(Mathf.PosMod(p.Z - b.Position.Z + Pitch / 2f, Pitch) - Pitch / 2f);
+        return dx < Half || dz < Half;
     }
 
     void Palms()
