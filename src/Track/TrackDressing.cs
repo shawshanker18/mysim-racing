@@ -521,11 +521,13 @@ public partial class TrackDressing : Node3D
             new(0.52f, 0.40f, 0.31f), new(0.18f, 0.23f, 0.28f), new(0.66f, 0.56f, 0.46f), new(0.45f, 0.34f, 0.28f),
             new(0.30f, 0.44f, 0.50f), new(0.58f, 0.60f, 0.58f),
         };
-        for (int tries = 0; tries < 4000 && _city.Count < 420 * Settings.Density; tries++)
+        for (int tries = 0; tries < 9000 && _city.Count < 420 * Settings.Density; tries++)
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
             float d = Track.DistToTrack(p);
-            if (d < 110 || !Free(p, 30) || OnStreet(p, 18f)) continue;
+            // clearance is half a block plus the road and its pavements, so no footprint can
+            // straddle a street no matter which way the block is turned
+            if (d < 110 || !Free(p, 30) || OnStreet(p, 48f)) continue;
             float w = _rng.RandfRange(18, 55), dpt = _rng.RandfRange(18, 55);
             float h = _rng.RandfRange(8, 30) + (d > 250 ? _rng.RandfRange(0, 1) * _rng.RandfRange(0, 110) : 0);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)) * Basis.FromScale(new Vector3(w, h, dpt));

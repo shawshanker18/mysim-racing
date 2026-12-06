@@ -31,7 +31,7 @@ void fragment() {
 		vec2 s2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * wpos.xz / 37.0;
 		grass = texture(grass_tex, p).rgb * mix(0.8, 1.15, var);
 		// warm desert tint; two scales blended so the scan never visibly repeats
-		sand = mix(texture(sand_tex, s).rgb, texture(sand_tex, s2).rgb, 0.5) * vec3(0.94, 0.82, 0.65) * mix(0.86, 1.08, var);
+		sand = mix(texture(sand_tex, s).rgb, texture(sand_tex, s2).rgb, 0.5) * vec3(0.88, 0.77, 0.60) * mix(0.86, 1.08, var);
 		gn = texture(grass_n, p).rgb;
 		sn = texture(sand_n, s).rgb;
 	} else {
