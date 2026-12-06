@@ -93,6 +93,7 @@ public partial class Race : Node3D
     void Spawn(long id, int slot, bool local, bool bot = false)
     {
         var car = new Car { Name = bot ? $"Bot_{slot}" : $"Car_{id}" };
+        if (!bot) Settings.ApplySetup(car.S); // the driver's setup, before the car is built
         _cars.AddChild(car);
         car.SetMultiplayerAuthority(bot ? 1 : (int)id);
         car.Place(Track.PoseAt(-(6 + 5 * slot), 0.4f, slot % 2 == 0 ? 3f : -3f));

@@ -147,6 +147,15 @@ public partial class Menu : CanvasLayer
         _garageCaption = Text("", 0.7f);
         choices.AddChild(_garageCaption);
 
+        choices.AddChild(Text("Setup", 0.8f));
+        choices.AddChild(Slider("Brake bias", 0.50f, 0.72f, 0.01f,
+            () => Settings.BrakeBias, v => Settings.BrakeBias = v, v => $"{v * 100:F0}% front"));
+        choices.AddChild(Slider("Roll stiffness", 0.40f, 0.72f, 0.01f,
+            () => Settings.ArbBalance, v => Settings.ArbBalance = v, v => $"{v * 100:F0}% front"));
+        choices.AddChild(Slider("Downforce", 0.70f, 1.30f, 0.05f,
+            () => Settings.Downforce, v => Settings.Downforce = v, v => $"x{v:F2}"));
+        choices.AddChild(Text("Applied to your car the next time a session starts.", 0.6f));
+
         RefreshGarage();
         page.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         return page;
@@ -207,6 +216,27 @@ public partial class Menu : CanvasLayer
         }
         if (_garageCaption != null)
             _garageCaption.Text = $"Paint {Settings.Paint + 1}/{CarVisual.Paints.Length}  ·  stripe {Settings.Stripe + 1}/{CarVisual.Stripes.Length}  ·  rims {Settings.Rim + 1}/{CarVisual.Rims.Length}";
+    }
+
+    /// A labelled slider: name on the left, the value it is writing on the right, so a change can
+    /// be read at a glance without a value popup opening over the car preview.
+    VBoxContainer Slider(string label, float min, float max, float step, Func<float> get, Action<float> set, Func<float, string> show)
+    {
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 2);
+        var head = new HBoxContainer();
+        var name = Text(label, 0.7f);
+        name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        head.AddChild(name);
+        var value = Text("", 0.7f);
+        head.AddChild(value);
+        box.AddChild(head);
+        var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = get(), CustomMinimumSize = new Vector2(0, 14) };
+        void Refresh() => value.Text = show(get());
+        Refresh();
+        slider.ValueChanged += v => { set((float)v); Refresh(); Settings.Save(); };
+        box.AddChild(slider);
+        return box;
     }
 
     Control SwatchGrid(Color[] colors, Func<int> get, Action<int> set, int perRow)
