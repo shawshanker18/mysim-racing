@@ -550,11 +550,13 @@ public partial class TrackDressing : Node3D
             if (d < Track.WallOffset + 4f || OnStreet(p) || !Free(p, 1.6f)) continue;
             // keep the grass verge readable: thick growth only once the sand takes over
             if (d < 55f && _rng.Randf() < 0.65f) continue;
-            float s = _rng.RandfRange(0.55f, 1.7f);
+            float s = _rng.RandfRange(0.4f, 1.25f);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0f, Mathf.Tau))
                 * Basis.FromScale(new Vector3(s * _rng.RandfRange(0.8f, 1.5f), s * _rng.RandfRange(0.3f, 0.7f), s * _rng.RandfRange(0.8f, 1.5f)));
             float dry = Mathf.Clamp((d - 45f) / 220f + _rng.RandfRange(-0.2f, 0.2f), 0f, 1f);
-            var col = new Color(0.16f, 0.24f, 0.11f).Lerp(new Color(0.44f, 0.38f, 0.22f), dry);
+            // dry brush, not a lawn: olive greys in the watered ground near the circuit, straw
+            // further out where nothing is irrigated
+            var col = new Color(0.11f, 0.15f, 0.08f).Lerp(new Color(0.34f, 0.29f, 0.17f), dry);
             _scrub.Add((new Transform3D(basis, p + Vector3.Up * s * 0.35f), col));
             Take(p, 1.2f);
         }
