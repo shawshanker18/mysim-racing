@@ -351,7 +351,7 @@ public static class CarBody
                 });
             }
         }, rimMat));
-        spin.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = rIn * 0.88f, BottomRadius = rIn * 0.88f, Height = 0.03f, RadialSegments = 28 }, MaterialOverride = discMat, RotationDegrees = new Vector3(0, 0, 90), Position = new Vector3(-hw * 0.2f, 0, 0) });
+        spin.AddChild(new MeshInstance3D { Name = "Disc", Mesh = new CylinderMesh { TopRadius = rIn * 0.88f, BottomRadius = rIn * 0.88f, Height = 0.03f, RadialSegments = 28 }, MaterialOverride = discMat, RotationDegrees = new Vector3(0, 0, 90), Position = new Vector3(-hw * 0.2f, 0, 0) });
         steerPart.AddChild(spin);
         // caliper does not spin
         var caliper = Materials.Flat(new Color(0.85f, 0.1f, 0.05f), 0.4f);

@@ -6,6 +6,7 @@ public partial class CarVisual : Node3D
 {
     Car _car;
     Node3D[] _steer, _spin;
+    StandardMaterial3D[] _disc;
     Color _rim;
 
     public static readonly Color[] Paints =
@@ -40,6 +41,7 @@ public partial class CarVisual : Node3D
         var s = _car.S;
         _steer = new Node3D[4];
         _spin = new Node3D[4];
+        _disc = new StandardMaterial3D[4];
         for (int i = 0; i < 4; i++)
         {
             var steer = new Node3D();
@@ -47,6 +49,9 @@ public partial class CarVisual : Node3D
             CarBody.Wheel(s.WheelRadius, _car.Wheels[i].Front ? 0.29f : 0.33f, out _spin[i], steer, _rim);
             if (_car.Wheels[i].Left) steer.Scale = new Vector3(-1, 1, 1); // rim face outward on both sides
             _steer[i] = steer;
+            // each wheel builds its own disc material, so the glow can differ corner to corner
+            var disc = _spin[i].GetNodeOrNull<MeshInstance3D>("Disc");
+            _disc[i] = disc?.MaterialOverride as StandardMaterial3D;
         }
         SkidMarks.For(_car);   // what the tyres leave behind outlives the frame
         TyreSmoke.For(_car);
@@ -62,6 +67,19 @@ public partial class CarVisual : Node3D
             _steer[i].Position = w.Mount - Vector3.Up * len;
             _steer[i].Rotation = new Vector3(0, w.Steer, 0);
             _spin[i].Rotation = new Vector3(-w.SpinAngle, 0, 0);
+
+            // brakes glow out of their own temperature: dull red around 400 C, orange near 800
+            var mat = _disc[i];
+            if (mat == null) continue;
+            float heat = w.BrakeTemp;
+            bool lit = heat > 0.35f;
+            mat.EmissionEnabled = lit;
+            if (lit)
+            {
+                float k = Mathf.Clamp((heat - 0.35f) / 0.9f, 0f, 1f);
+                mat.Emission = new Color(1f, 0.26f, 0.05f).Lerp(new Color(1f, 0.66f, 0.26f), k);
+                mat.EmissionEnergyMultiplier = 0.6f + 2.6f * k;
+            }
         }
     }
 }

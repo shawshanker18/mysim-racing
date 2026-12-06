@@ -21,6 +21,9 @@ public sealed class Wheel
     public float DriveTorque, BrakeTorque;
     public float Temp = 0.70f;       // carcass temperature: 0.35 cold, 0.60-0.95 optimum, 1.30 cooked.
                                      // cars leave the garage on tyre warmers, so they start near peak
+    public float BrakeTemp = 0.05f;  // disc temperature in working units: 0.05 cold, 1.0 hot
+                                     // enough to glow. Cosmetic for now, but it comes from real
+                                     // braking power, so it lights up where a driver expects.
 }
 
 /// Ray-cast suspension car on a rigid body. Forces are applied in _IntegrateForces at the tyre contact points.
@@ -242,6 +245,15 @@ public partial class Car : RigidBody3D
             w.Temp = Mathf.Clamp(w.Temp + (heat - cool) * dt / S.Tyre.HeatCap, 0.35f, S.Tyre.LimitTemp);
 
             st.ApplyForce(lng * f.X + lat * f.Y, w.ContactPoint - xf.Origin);
+        }
+
+        // brake discs: the power the pads are actually absorbing, against ram-air cooling. Purely
+        // visual, but the numbers are the real ones, so the glow lands where a driver expects it.
+        foreach (var w in Wheels)
+        {
+            float discPower = Mathf.Abs(w.BrakeTorque * w.Omega);
+            float ramAir = 0.6f + 0.05f * Mathf.Abs(w.Omega * S.WheelRadius);
+            w.BrakeTemp = Mathf.Clamp(w.BrakeTemp + dt * (discPower / 90000f - (w.BrakeTemp - 0.05f) * ramAir), 0.05f, 3f);
         }
 
         // limited-slip differential: move the two driven wheels toward each other's speed, capped
