@@ -56,6 +56,9 @@ public partial class Main : Node3D
         var driftArg = args.FirstOrDefault(a => a.StartsWith("--drift-shot="));
         if (driftArg != null) { await DriftShot(driftArg["--drift-shot=".Length..]); return; }
 
+        var dustArg = args.FirstOrDefault(a => a.StartsWith("--dust-shot="));
+        if (dustArg != null) { await DustShot(dustArg["--dust-shot=".Length..]); return; }
+
         var net = new NetSession { Name = "Net" };
         AddChild(net);
         var menu = new Menu { Net = net, Race = _race };
@@ -207,6 +210,26 @@ public partial class Main : Node3D
         for (int f = 0; f < 16; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng($"{dir}/drift_marks.png");
         GD.Print("drift shot");
+        GetTree().Quit();
+    }
+
+    /// Off the road on grip 0.55 ground, wheels turning: the check that loose surface throws dust
+    /// and no rubber smoke, and that neither effect fires when nothing is sliding.
+    async System.Threading.Tasks.Task DustShot(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        _race.StartPractice();
+        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var car = _race.Local;
+        car.Place(_track.PoseAt(60, 0.9f, 18f));
+        for (int i = 0; i < 40; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Input.ActionPress("throttle", 0.7f);
+        for (int i = 0; i < 240 * 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GD.Print($"dust shot: {car.ForwardSpeed * 3.6f:F0} km/h grip {car.Wheels[2].Grip:F2} ground {car.Wheels[2].HasGround}");
+        for (int f = 0; f < 8; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/dust_chase.png");
+        Input.ActionRelease("throttle");
+        GD.Print("dust shot");
         GetTree().Quit();
     }
 

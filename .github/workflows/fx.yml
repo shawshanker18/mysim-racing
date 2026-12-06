@@ -14,5 +14,7 @@ jobs:
         run: for i in 1 2 3; do sudo apt-get update -q && sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 && break; sleep 20; done
       - name: Drift shot
         run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --drift-shot=$PWD/fx
+      - name: Dust shot
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --rendering-driver vulkan --resolution 1920x1080 -- --dust-shot=$PWD/fx
       - uses: actions/upload-artifact@v4
         with: { name: fx, path: fx/ }
