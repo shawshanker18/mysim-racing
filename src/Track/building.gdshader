@@ -59,7 +59,9 @@ void fragment() {
 	vec3 albedo = mix(facade, glass, win);
 	albedo = mix(albedo, vec3(0.06, 0.08, 0.09) + 0.04 * lit, shop);
 	albedo = mix(albedo, col * 0.55, fascia);
-	albedo = mix(albedo, vec3(0.27, 0.27, 0.28), roof ? 1.0 : 0.0);
+	// roofs take the block's own colour, darkened: a city of identical grey lids reads as boxes
+	vec3 roofCol = mix(col * 0.42, vec3(0.24, 0.24, 0.25), 0.5);
+	albedo = mix(albedo, roofCol, roof ? 1.0 : 0.0);
 
 	float rough = mix(0.86, 0.05, win);
 	rough = mix(rough, 0.08, shop);

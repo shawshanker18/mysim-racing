@@ -15,6 +15,7 @@ public partial class TrackDressing : Node3D
     readonly List<Transform3D> _posts = new(), _poles = new(), _heads = new(), _trunks = new();
     readonly List<(Transform3D, Color)> _tyres = new(), _crowd = new(), _city = new(), _scrub = new(), _rocks = new();
     int _side; // side of the main straight the stands are on (+1 left / -1 right)
+    Aabb _streets; // the square the street grid is laid out over, so scatter can keep off it
 
     static readonly (string name, Color bg, Color fg)[] Brands =
     {
@@ -481,6 +482,7 @@ public partial class TrackDressing : Node3D
     void Streets()
     {
         var b = Track.Bounds().Grow(760);
+        _streets = b;
         var road = Batch(Materials.Flat(new Color(0.11f, 0.11f, 0.12f), 0.94f));
         var pave = Batch(Materials.Flat(new Color(0.54f, 0.53f, 0.50f), 0.88f));
         for (float x = b.Position.X; x <= b.End.X; x += 145f)
@@ -523,7 +525,7 @@ public partial class TrackDressing : Node3D
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
             float d = Track.DistToTrack(p);
-            if (d < 110 || !Free(p, 30)) continue;
+            if (d < 110 || !Free(p, 30) || OnStreet(p, 18f)) continue;
             float w = _rng.RandfRange(18, 55), dpt = _rng.RandfRange(18, 55);
             float h = _rng.RandfRange(8, 30) + (d > 250 ? _rng.RandfRange(0, 1) * _rng.RandfRange(0, 110) : 0);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)) * Basis.FromScale(new Vector3(w, h, dpt));
@@ -543,7 +545,7 @@ public partial class TrackDressing : Node3D
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
             float d = Track.DistToTrack(p);
-            if (d < Track.WallOffset + 4f || OnStreet(p, b) || !Free(p, 1.6f)) continue;
+            if (d < Track.WallOffset + 4f || OnStreet(p) || !Free(p, 1.6f)) continue;
             // keep the grass verge readable: thick growth only once the sand takes over
             if (d < 55f && _rng.Randf() < 0.65f) continue;
             float s = _rng.RandfRange(0.55f, 1.7f);
@@ -557,7 +559,7 @@ public partial class TrackDressing : Node3D
         for (int tries = 0; tries < 4000 && _rocks.Count < 700 * Settings.Density; tries++)
         {
             var p = new Vector3(_rng.RandfRange(b.Position.X, b.End.X), 0, _rng.RandfRange(b.Position.Z, b.End.Z));
-            if (Track.DistToTrack(p) < Track.WallOffset + 3f || OnStreet(p, b) || !Free(p, 2.2f)) continue;
+            if (Track.DistToTrack(p) < Track.WallOffset + 3f || OnStreet(p) || !Free(p, 2.2f)) continue;
             float s = _rng.RandfRange(0.35f, 2.1f);
             var basis = new Basis(Vector3.Up, _rng.RandfRange(0f, Mathf.Tau))
                 * Basis.FromScale(new Vector3(s * _rng.RandfRange(0.8f, 1.6f), s * _rng.RandfRange(0.4f, 0.9f), s * _rng.RandfRange(0.8f, 1.6f)));
@@ -569,12 +571,12 @@ public partial class TrackDressing : Node3D
 
     /// The city grid is laid out from the same bounds the scatter uses, so a point is on a street
     /// when it is close to one of those lines. Nothing grows in the middle of a road.
-    static bool OnStreet(Vector3 p, Aabb b)
+    bool OnStreet(Vector3 p, float half = 9f)
     {
-        const float Pitch = 145f, Half = 9f;
-        float dx = Mathf.Abs(Mathf.PosMod(p.X - b.Position.X + Pitch / 2f, Pitch) - Pitch / 2f);
-        float dz = Mathf.Abs(Mathf.PosMod(p.Z - b.Position.Z + Pitch / 2f, Pitch) - Pitch / 2f);
-        return dx < Half || dz < Half;
+        const float Pitch = 145f;
+        float dx = Mathf.Abs(Mathf.PosMod(p.X - _streets.Position.X + Pitch / 2f, Pitch) - Pitch / 2f);
+        float dz = Mathf.Abs(Mathf.PosMod(p.Z - _streets.Position.Z + Pitch / 2f, Pitch) - Pitch / 2f);
+        return dx < half || dz < half;
     }
 
     void Palms()

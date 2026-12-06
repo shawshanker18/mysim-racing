@@ -278,7 +278,8 @@ public partial class TrackBuilder : Node3D
 
     void BuildGround()
     {
-        var b = Bounds().Grow(900);
+        // far past the dressing so the plane's edge never shows in a high shot; haze does the rest
+        var b = Bounds().Grow(2400);
         float size = Mathf.Max(b.Size.X, b.Size.Z);
         var origin = new Vector2(b.GetCenter().X - size / 2, b.GetCenter().Z - size / 2);
         const int R = 256;

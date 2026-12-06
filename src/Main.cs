@@ -176,7 +176,7 @@ public partial class Main : Node3D
         SsaoEnabled = true,
         GlowEnabled = true,
         FogEnabled = true,
-        FogDensity = 0.00004f,
+        FogDensity = 0.00016f,
         FogLightColor = new Color(0.75f, 0.8f, 0.88f),
         FogSkyAffect = 0.1f,
     };
